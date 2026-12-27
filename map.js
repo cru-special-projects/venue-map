@@ -235,15 +235,16 @@
   // How far a tap is from a room, in screen pixels. Zero means inside its box.
   const gap = (r, p) => { const b = box(r), x = (p.x - view.x) / view.s, y = (p.y - view.y) / view.s; return Math.hypot(Math.max(b[0] - x, 0, x - b[2]), Math.max(b[1] - y, 0, y - b[3])) * view.s; };
   function tap(p, e) {
+    const x = (p.x - view.x) / view.s, y = (p.y - view.y) / view.s;
+    const word = (floor.labels || []).find(l => x >= l.at[0] && x <= l.at[2] && y >= l.at[1] && y <= l.at[3]);
     const hit = document.elementsFromPoint(e.clientX, e.clientY).find(n => n.classList && n.classList.contains('room'));
+    if (word && (!hit || word.first)) {
+      const place = places.find(k => k.name === word.place), room = floor.rooms.find(k => k.name === word.room);
+      if (place) return go(place);
+      if (room) return select([{ ...room, floor }]);
+    }
     const near = floor.rooms.filter(r => !r.whole).map(r => ({ r, d: gap(r, p) })).filter(k => k.d < 16).sort((a, b) => a.d - b.d);
     const r = hit ? floor.rooms[+hit.dataset.i] : near[0] && near[0].r;
-    if (!hit) {
-      const x = (p.x - view.x) / view.s, y = (p.y - view.y) / view.s;
-      const box = (floor.labels || []).find(l => x >= l.at[0] && x <= l.at[2] && y >= l.at[1] && y <= l.at[3]);
-      const place = box && places.find(k => k.name === box.place);
-      if (place) return go(place);
-    }
     if (!r) return;
     const b = box(r), small = Math.min(b[2] - b[0], b[3] - b[1]) * view.s < 24;
     // Tiny rooms packed together: zoom in first, so the next tap can't miss.

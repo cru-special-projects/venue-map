@@ -5,8 +5,11 @@
 // "crop" is the building itself [left, top, right, bottom], so the map opens without the blank edges.
 // plain: true means nothing is ever scheduled there, so the card doesn't mention sessions.
 // "marks" are landmarks [name, x, y] for the "near the elevators" line on the card.
-// "labels" are the colored boxes drawn on the map; tapping one opens that place.
+// "labels" are the big words and colored boxes drawn on the map; tapping one opens that place or room.
+// first: true means the label wins over the room it is printed on.
 // "places" are everyday names people look for; the ones with quick: true get a button above the map.
+// 1st floor: the rooms with seminars on the 2026 Schedule. 3rd floor: the rooms the map's own label points to.
+const SEMINARS = [..."ABCDEFGHIJ"].map(x => "WR " + x).concat(["101", "102", "103", "104", "302", "303", "309", "310"]);
 window.VENUES = {
   Indianapolis: {
     title: "JW Marriott Indianapolis",
@@ -16,11 +19,17 @@ window.VENUES = {
       { name: "Prayer Room", rooms: ["304", "305", "306"], quick: true },
       { name: "Main Sessions", rooms: ["Grand Ballroom"], quick: true },
       { name: "Bookstore", rooms: ["Bookstore"], quick: true },
-      { name: "Sensory Friendly Room", rooms: ["311"] }
+      { name: "Sensory Friendly Room", rooms: ["311"] },
+      { name: "Seminar Spaces", rooms: SEMINARS, also: ["seminars"] }
     ],
     floors: [
       {
         name: "1st floor", short: "1st", image: "img/indy-1st.webp", w: 2296, h: 1616, crop: [100, 225, 2240, 1600],
+        labels: [
+          { place: "Seminar Spaces", at: [1262, 40, 1922, 150] },
+          { room: "WR Ballroom", at: [1262, 150, 1922, 220] },
+          { room: "WR Ballroom", at: [1030, 625, 1385, 750], first: true }
+        ],
         marks: [["elevators", 566, 1482], ["escalators", 1402, 1465], ["restrooms", 2125, 1155], ["stairs", 1916, 1440]],
         rooms: [
           { name: "WR A", say: "White River A", at: [1548, 234, 1824, 443] },
@@ -73,6 +82,7 @@ window.VENUES = {
       {
         name: "3rd floor", short: "3rd", image: "img/indy-3rd.webp", w: 2296, h: 1616, crop: [112, 34, 2106, 1464],
         labels: [
+          { place: "Seminar Spaces", at: [946, 98, 1430, 242] },
           { place: "Prayer Room", at: [946, 292, 1430, 436] },
           { place: "Info Desk", at: [946, 593, 1430, 737] },
           { place: "Sensory Friendly Room", at: [1856, 622, 2099, 955] }
