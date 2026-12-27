@@ -8,11 +8,20 @@
 (() => {
   const $ = id => document.getElementById(id);
   const q = new URLSearchParams(location.search);
-  const venue = VENUES[q.get('v')] || Object.values(VENUES)[0];
+  const venue = VENUES[q.get('v')];
+  if (!venue) { // Never show another city's hotel.
+    document.body.innerHTML = '<p class="none">There is no interactive map for this location yet. Please use the map images in the app.</p>';
+    return;
+  }
   const stage = $('stage'), plane = $('plane'), pic = $('pic'), svg = $('shapes');
   let floor, on = [], label = '', view = { x: 0, y: 0, s: 1 };
   if (window.self !== window.top) document.documentElement.classList.add('framed');
   if (q.get('theme') === 'light') document.documentElement.dataset.theme = 'light';
+
+  // Glide may send the text as typed, so a title like "100% Real" has a % that isn't a code. Keep those as they are.
+  const loose = t => t.replace(/(%[0-9a-f]{2})+/gi, m => { try { return decodeURIComponent(m); } catch (e) { return m; } });
+  // The room can come before the # or, better, after it (#room=...&s=...), where & and # in a name do no harm.
+  const wanted = (q.get('room') || loose((location.hash.match(/^#room=(.*?)(?=&o=|&s=|$)/s) || [])[1] || '')).trim();
 
   // ---------- finding rooms by name ----------
   const clean = s => (s || '').toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
@@ -29,6 +38,12 @@
     if (hit.length) return hit;
     const place = places.find(p => clean(p.name) === clean(t));
     if (place) return place.found.filter(r => r.floor === place.found[0].floor);
+    const parts = t.split(/\s*(?:,|\/|&|\+| and )\s*/i).filter(Boolean);
+    if (parts.length > 1) {
+      const pre = (parts[0].match(/^(.*\s)\S+$/) || [])[1] || '';
+      const out = parts.flatMap((x, n) => { const own = match(x); return own.length || !n ? own : match(pre + x); });
+      return out.filter(r => r.floor === out[0].floor);
+    }
     const range = t.match(/^(.*?)(\d+|[a-z])\s*[-–]\s*(\d+|[a-z])$/i);
     if (range) {
       const [, pre, a, b] = range, num = /^\d+$/.test(a);
@@ -46,12 +61,12 @@
   const box = r => { const p = points(r.at); return [Math.min(...p.map(a => a[0])), Math.min(...p.map(a => a[1])), Math.max(...p.map(a => a[0])), Math.max(...p.map(a => a[1]))]; };
   const inside = (r, big) => { const a = box(r), b = box(big); return a[0] >= b[0] - 5 && a[1] >= b[1] - 5 && a[2] <= b[2] + 5 && a[3] <= b[3] + 5; };
   const same = (a, b) => a.name === b.name && a.floor === b.floor;
-  // Glide may send the text as typed, so a title like "100% Real" has a % that isn't a code. Keep those as they are.
-  const loose = t => t.replace(/(%[0-9a-f]{2})+/gi, m => { try { return decodeURIComponent(m); } catch (e) { return m; } });
   const raw = loose((location.hash.match(/[#&]s=(.*)/s) || [])[1] || '');
   const sessions = raw.split('~~').filter(Boolean).map(x => {
-    const [title, room, start, end, id] = x.split('||'), at = new Date(start), to = new Date(end);
-    return { title, id: (id || '').trim(), at, to: isNaN(to) ? new Date(+at + 36e5) : to, rooms: match(room || '') };
+    // The sheet writes times with a special space (1:30\u00a0PM) that some phones can't read as a time.
+    const [title, room, start, end, id] = x.split('||').map(k => k.replace(/[\s\u00a0\u202f]+/g, ' ').trim()), at = new Date(start), to = new Date(end);
+    if (to < at) to.setDate(to.getDate() + 1); // 11:00 PM to 12:30 AM ends the next day
+    return { title, id: (id || '').trim(), at, to: isNaN(to) ? new Date(+at + 36e5) : to, guess: isNaN(to), rooms: match(room || '') };
   }).filter(s => s.title && !isNaN(s.at) && s.rooms.length).sort((a, b) => a.at - b.at);
   // Only ever open a Glide app, whatever the link says.
   const opens = (() => { try { const u = new URL(loose((location.hash.match(/[#&]o=([^&]*)/) || [])[1] || '')); return u.protocol === 'https:' && /(^|\.)glide\.page$/.test(u.hostname) ? u.href : ''; } catch (e) { return ''; } })();
@@ -59,7 +74,7 @@
   const happening = rooms => sessions.filter(s => s.rooms.some(x => rooms.some(r => same(r, x) || (x.whole && r.floor === x.floor && inside(r, x)))));
 
   const clock = d => d.toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' });
-  const span = s => { const a = clock(s.at), b = clock(s.to); return (a.slice(-2) === b.slice(-2) ? a.slice(0, -3) : a) + ' - ' + b; };
+  const span = s => { if (s.guess) return clock(s.at); const a = clock(s.at), b = clock(s.to); return (a.slice(-2) === b.slice(-2) ? a.slice(0, -3) : a) + ' - ' + b; };
   const add = (to, tag, text) => { const n = document.createElement(tag); n.textContent = text; to.append(n); return n; };
 
   function showEvents(earlier) {
@@ -313,7 +328,7 @@
   $('cancel').onclick = closeList;
 
   // ---------- start ----------
-  const asked = (q.get('room') || '').trim(), start = match(asked);
+  const asked = wanted, start = match(asked);
   showFloor(start.length ? start[0].floor : spot ? spot.floor : venue.floors[0]);
   select(start, asked && (start.length === 1 ? title(start) : asked), false);
   if (spot && !asked) zoomTo([spot], false);
