@@ -2,7 +2,7 @@
 // v = the location, room = the Schedule tab's Location/Location text, used as written.
 // #s= holds the sessions to list when a room is tapped: title||room||start||end||rowID, rows split by ~~.
 // #o=...&s= adds the app's link to a session without its row ID, so tapping a listed session opens it in the app.
-// here = a room or place, for a sign that says "You are here". art = original shows the designer's images.
+// here = a room or place, for a sign that says "You are here".
 // Everything after # stays on the phone; it is never sent to the web host.
 // theme = dark (the app's look, and the default) or light.
 (() => {
@@ -134,13 +134,12 @@
     });
     [...$('quick').children].forEach(b => b.setAttribute('aria-pressed', on.length > 0 && b.p.name === label));
   }
-  const art = f => q.get('art') === 'original' && f.original || f.image;
   function showFloor(f) {
     if (floor === f) return;
     floor = f;
     plane.style.width = f.w + 'px'; plane.style.height = f.h + 'px';
     $('oops').hidden = true;
-    pic.src = art(f); pic.alt = venue.title + ', ' + f.name;
+    pic.src = f.image; pic.alt = venue.title + ', ' + f.name;
     svg.setAttribute('viewBox', `0 0 ${f.w} ${f.h}`);
   }
   const title = rooms => rooms.map(r => r.say || r.name).join(', ');
@@ -239,6 +238,12 @@
     const hit = document.elementsFromPoint(e.clientX, e.clientY).find(n => n.classList && n.classList.contains('room'));
     const near = floor.rooms.filter(r => !r.whole).map(r => ({ r, d: gap(r, p) })).filter(k => k.d < 16).sort((a, b) => a.d - b.d);
     const r = hit ? floor.rooms[+hit.dataset.i] : near[0] && near[0].r;
+    if (!hit) {
+      const x = (p.x - view.x) / view.s, y = (p.y - view.y) / view.s;
+      const box = (floor.labels || []).find(l => x >= l.at[0] && x <= l.at[2] && y >= l.at[1] && y <= l.at[3]);
+      const place = box && places.find(k => k.name === box.place);
+      if (place) return go(place);
+    }
     if (!r) return;
     const b = box(r), small = Math.min(b[2] - b[0], b[3] - b[1]) * view.s < 24;
     // Tiny rooms packed together: zoom in first, so the next tap can't miss.
@@ -278,7 +283,7 @@
     if (Math.abs(d) > 24 && !$('more').hidden) { dragged = true; pull(d < 0); }
   };
   bar.onclick = () => { if (dragged) { dragged = false; return; } if (!$('more').hidden) $('more').onclick(); else if (!$('back').hidden) $('back').onclick(); };
-  $('again').onclick = () => { $('oops').hidden = true; pic.src = art(floor) + '?' + Date.now(); };
+  $('again').onclick = () => { $('oops').hidden = true; pic.src = floor.image + '?' + Date.now(); };
   pic.onerror = () => { $('oops').hidden = false; };
 
   // ---------- search ----------

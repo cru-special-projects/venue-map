@@ -5,7 +5,7 @@
 // "crop" is the building itself [left, top, right, bottom], so the map opens without the blank edges.
 // plain: true means nothing is ever scheduled there, so the card doesn't mention sessions.
 // "marks" are landmarks [name, x, y] for the "near the elevators" line on the card.
-// "original" is the designer's image; add &art=original to the link to see it.
+// "labels" are the colored boxes drawn on the map; tapping one opens that place.
 // "places" are everyday names people look for; the ones with quick: true get a button above the map.
 window.VENUES = {
   Indianapolis: {
@@ -20,7 +20,7 @@ window.VENUES = {
     ],
     floors: [
       {
-        name: "1st floor", short: "1st", image: "img/indy-1st.svg", original: "img/indy-1st.webp", w: 2296, h: 1616, crop: [100, 225, 2240, 1600],
+        name: "1st floor", short: "1st", image: "img/indy-1st.webp", w: 2296, h: 1616, crop: [100, 225, 2240, 1600],
         marks: [["elevators", 566, 1482], ["escalators", 1402, 1465], ["restrooms", 2125, 1155], ["stairs", 1916, 1440]],
         rooms: [
           { name: "WR A", say: "White River A", at: [1548, 234, 1824, 443] },
@@ -49,7 +49,7 @@ window.VENUES = {
         ]
       },
       {
-        name: "2nd floor", short: "2nd", image: "img/indy-2nd.svg", original: "img/indy-2nd.webp", w: 2296, h: 1616, crop: [40, 85, 2262, 1312],
+        name: "2nd floor", short: "2nd", image: "img/indy-2nd.webp", w: 2296, h: 1616, crop: [40, 85, 2262, 1312],
         marks: [["elevators", 1520, 185], ["elevators", 1516, 284], ["elevators", 1556, 943], ["elevators", 311, 1281], ["escalators", 880, 1216], ["escalators", 1766, 750], ["restrooms", 1575, 572], ["restrooms", 380, 1020]],
         rooms: [
           { name: "Griffin Hall", also: ["Griffin Exhibition Hall"], at: [[1033, 493], [1460, 493], [1464, 520], [1503, 520], [1503, 996], [1574, 996], [1574, 1104], [1033, 1104]] },
@@ -71,7 +71,12 @@ window.VENUES = {
         ]
       },
       {
-        name: "3rd floor", short: "3rd", image: "img/indy-3rd.svg", original: "img/indy-3rd.webp", w: 2296, h: 1616, crop: [318, 34, 2106, 1464],
+        name: "3rd floor", short: "3rd", image: "img/indy-3rd.webp", w: 2296, h: 1616, crop: [112, 34, 2106, 1464],
+        labels: [
+          { place: "Prayer Room", at: [946, 292, 1430, 436] },
+          { place: "Info Desk", at: [946, 593, 1430, 737] },
+          { place: "Sensory Friendly Room", at: [1856, 622, 2099, 955] }
+        ],
         marks: [["elevators", 1560, 540], ["elevators", 1554, 625], ["elevators", 1600, 1131], ["elevators", 569, 1403], ["escalators", 1772, 1040], ["restrooms", 1620, 870]],
         rooms: [
           { name: "Grand Ballroom", also: ["JW Grand Ballroom"], at: [588, 803, 1431, 1288] },
