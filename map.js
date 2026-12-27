@@ -115,15 +115,24 @@
   // ---------- drawing ----------
   const points = at => Array.isArray(at[0]) ? at : [[at[0], at[1]], [at[2], at[1]], [at[2], at[3]], [at[0], at[3]]];
 
+  // The room's own name, redrawn because the solid color covers the one on the map.
+  function number(r) {
+    const b = box(r), w = b[2] - b[0], h = b[3] - b[1], p = points(r.at);
+    const text = r.name.replace(/^WR (?=.$)/, '').replace(/^WR /, 'White River ').replace(/^Restrooms.*/, 'Restrooms');
+    const words = text.split(' '), lines = text.length > 6 && w < h * 3 ? words : [text], long = Math.max(...lines.map(l => l.length));
+    const size = Math.min(w * (Array.isArray(r.at[0]) ? .7 : .86) / (Math.max(long, 2) * .6), h * .62 / lines.length, 74);
+    const mid = i => p.length > 4 ? (b[i] + b[i + 2]) / 2 : p.reduce((t, k) => t + k[i], 0) / p.length;
+    return lines.map((l, i) => `<text class="num" x="${mid(0)}" y="${mid(1) + (i - (lines.length - 1) / 2) * size * 1.12}" font-size="${size}">${l.replace(/[&<>]/g, '')}</text>`).join('');
+  }
   const here = () => on.filter(r => r.floor === floor);
   function draw() {
     // Whole-ballroom shapes go underneath, so a tap picks the smaller room on top.
     let html = [...floor.rooms].sort((a, b) => !!b.whole - !!a.whole)
       .map(r => `<polygon class="room" data-i="${floor.rooms.indexOf(r)}" points="${points(r.at).join(' ')}"/>`).join('');
-    const lit = here().map(r => points(r.at));
+    const chosen = here(), lit = chosen.map(r => points(r.at));
     if (lit.length) {
       html += `<path class="dim" d="M0 0H${floor.w}V${floor.h}H0Z${lit.map(p => 'M' + p.join('L') + 'Z').join('')}"/>`;
-      html += lit.map(p => `<polygon class="halo" points="${p.join(' ')}"/>`).join('') + lit.map(p => `<polygon class="edge" points="${p.join(' ')}"/>`).join('');
+      html += lit.map(p => `<polygon class="halo" points="${p.join(' ')}"/>`).join('') + lit.map(p => `<polygon class="edge" points="${p.join(' ')}"/>`).join('') + chosen.map(number).join('');
     }
     svg.innerHTML = html;
     $('tag').hidden = !lit.length; $('tag').textContent = label;
