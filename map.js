@@ -1,5 +1,7 @@
 // Address: index.html?v=Indianapolis&room=WR B - 1st Floor
 // v = the location, room = the Schedule tab's Location/Location text, used as written.
+// #room= can also be a whole session line (title||room||start||end||rowID). When its room isn't one room ("Various Locations"),
+// the map opens on your room in the campus list with that title, or on every session that starts at the same time.
 // #s= holds the sessions to list when a room is tapped: title||room||start||end||rowID, rows split by ~~.
 // #o=...&s= adds the app's link to a session without its row ID, so tapping a listed session opens it in the app.
 // #c=Campus Times~~campus||room||date and time~~...& adds a button with that name for a list of rooms by campus. Repeat c= for
@@ -25,6 +27,7 @@
   const loose = t => t.replace(/(%[0-9a-f]{2})+/gi, m => { try { return decodeURIComponent(m); } catch (e) { return m; } });
   // The room can come before the # or, better, after it (#room=...&s=...), where & and # in a name do no harm.
   const wanted = (q.get('room') || loose((location.hash.match(/^#room=(.*?)(?=&u=|&c=|&o=|&s=|$)/s) || [])[1] || '')).trim();
+  const [opened, openRoom, openAt] = wanted.includes('||') ? wanted.split('||').map(k => k.replace(/[\s\u00a0\u202f]+/g, ' ').trim()) : ['', wanted, ''];
 
   // ---------- finding rooms by name ----------
   const clean = s => (s || '').toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
@@ -71,7 +74,7 @@
     // The sheet writes times with a special space (1:30\u00a0PM) that some phones can't read as a time.
     const [title, room, start, end, id] = x.split('||').map(k => k.replace(/[\s\u00a0\u202f]+/g, ' ').trim()), at = new Date(start), to = new Date(end);
     if (to < at) to.setDate(to.getDate() + 1); // 11:00 PM to 12:30 AM ends the next day
-    return { title, id: (id || '').trim(), at, to: isNaN(to) ? new Date(+at + 36e5) : to, guess: isNaN(to), rooms: match(room || '') };
+    return { title, room, id: (id || '').trim(), at, to: isNaN(to) ? new Date(+at + 36e5) : to, guess: isNaN(to), rooms: match(room || '') };
   }).filter(s => s.title && !isNaN(s.at) && s.rooms.length).sort((a, b) => a.at - b.at);
   // Only ever open a Glide app, whatever the link says.
   const opens = (() => { try { const u = new URL(loose((location.hash.match(/[#&]o=([^&]*)/) || [])[1] || '')); return u.protocol === 'https:' && /(^|\.)glide\.page$/.test(u.hostname) ? u.href : ''; } catch (e) { return ''; } })();
@@ -97,6 +100,7 @@
   // The room for the next meeting, or the last one when all are over. Meetings run about an hour.
   const nextMine = l => { const t = Date.now() - 36e5, up = c => c.at.find(d => +d > t); return l.mine.filter(up).sort((a, b) => up(a) - up(b))[0] || l.mine[l.mine.length - 1]; };
   let meeting = null; // the campus row now showing, if any
+  let block = null; // the sessions of one time slot, such as Seminars Session 1, if that is what's showing
   // An event in the whole ballroom also shows when someone taps one section of it.
   const happening = rooms => sessions.filter(s => s.rooms.some(x => rooms.some(r => same(r, x) || (x.whole && r.floor === x.floor && inside(r, x)))));
 
@@ -104,16 +108,16 @@
   const add = (to, tag, text) => { const n = document.createElement(tag); n.textContent = text; to.append(n); return n; };
 
   function showEvents(earlier) {
-    const el = $('events'), all = happening(on), now = new Date();
+    const el = $('events'), all = block || happening(on), now = new Date();
     el.innerHTML = '';
-    const list = earlier ? all : all.filter(s => s.to > now), gone = all.length - list.length;
+    const list = earlier || block ? all : all.filter(s => s.to > now), gone = all.length - list.length;
     let day = '';
     if (gone) add(el, 'button', `Show ${gone} earlier`).onclick = () => showEvents(true);
     list.forEach(s => {
       const d = s.at.toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric' });
       if (d !== day) add(el, 'h2', day = d);
       const link = opens && s.id, row = add(el, link ? 'a' : 'div', ''), live = s.at <= now && s.to > now;
-      add(row, 'time', (live ? 'Now, ' : '') + span(s)); add(row, 'b', s.title); row.classList.toggle('now', live);
+      add(row, 'time', (live ? 'Now, ' : '') + span(s)); add(row, 'b', s.title); if (block) add(row, 'span', s.room); row.classList.toggle('now', live);
       if (link) { row.href = opens + encodeURIComponent(s.id); row.target = '_top'; row.onclick = () => row.classList.add('busy'); }
     });
     if (!list.length) add(el, 'p', gone ? 'Nothing else in this room.' : 'Nothing scheduled in this room.');
@@ -132,15 +136,16 @@
 
   // ---------- the card at the bottom ----------
   function card() {
-    const now = new Date(), list = happening(on), next = list.find(s => s.to > now), away = on.length && !here().length;
+    const now = new Date(), list = block || happening(on), next = list.find(s => s.to > now), away = on.length && !here().length;
     const can = list.length > 0, on_ = [...new Set(on.map(r => r.floor.name))];
     let line = on.length ? (on_.length > 1 ? 'On ' + on_.length + ' floors' : on_[0] + (on.length < 4 ? near(on[0]) : '')) : spot && !label ? 'You are here: ' + (spot.say || spot.name) + '. Where to?' : label ? 'Not marked on this map' : 'Tap a room to see what\'s there';
     const c = meeting;
     const other = c && c.list.mine.includes(c) && c.list.mine.find(k => k !== c && k.name === c.name && k.at[0] > c.at[0]);
     $('all').hidden = !c; $('all').textContent = 'All campuses';
     if (c) line = c.room + (!on.length ? '. Not marked on this map' : /floor/i.test(c.room) ? '' : ', ' + on_[0]) + (c.when ? '. ' + c.when : '') + (other ? `. Then ${other.room}, ${other.when}` : '');
+    else if (block) line = (on_.length > 1 ? 'On ' + on_.length + ' floors' : on_[0]) + `. ${block.length} sessions, ${block[0].at.toLocaleDateString('en-US', { weekday: 'short' })} ${clock(block[0].at)}`;
     else if (sessions.length && on.length && !can && !on.every(r => r.plain)) line += '. Nothing scheduled';
-    if (can && !c) line += next ? (next.at <= now ? `. Now: ${next.title}` : `. Next: ${next.title}, ${next.at.toLocaleDateString('en-US', { weekday: 'short' })} ${clock(next.at)}`) : '. Nothing else in this room';
+    if (can && !c && !block) line += next ? (next.at <= now ? `. Now: ${next.title}` : `. Next: ${next.title}, ${next.at.toLocaleDateString('en-US', { weekday: 'short' })} ${clock(next.at)}`) : '. Nothing else in this room';
     if (spot && on.length && on_.length === 1 && on[0].floor !== spot.floor) line = 'Go to the ' + line;
     $('what').textContent = label || venue.title;
     $('where').textContent = line;
@@ -189,8 +194,8 @@
   }
   const title = rooms => rooms.map(r => r.say || r.name).join(', ');
 
-  function select(rooms, text, smooth = true, row = null) {
-    meeting = row;
+  function select(rooms, text, smooth = true, row = null, slot = null) {
+    meeting = row; block = slot;
     on = rooms; label = text || title(rooms);
     const jump = rooms.length && floor !== rooms[0].floor;
     if (rooms.length) showFloor(rooms[0].floor);
@@ -383,9 +388,15 @@
   $('cancel').onclick = closeList;
 
   // ---------- start ----------
-  const asked = wanted, start = match(asked);
+  const asked = openRoom, start = match(asked), when = new Date(openAt);
   showFloor(start.length ? start[0].floor : spot ? spot.floor : venue.floors[0]);
-  select(start, asked && (start.length === 1 ? title(start) : asked), false);
+  const list = !start.length && opened && lists.find(l => clean(l.name) === clean(opened));
+  const slot = start.length || !/various|multiple|several/i.test(openRoom) || isNaN(when) ? [] : sessions.filter(s => +s.at === +when);
+  if (list) { // Campus Times on Thursday opens on Thursday's room
+    const c = list.mine.find(k => k.at.some(d => d.toDateString() === when.toDateString())) || nextMine(list);
+    if (c) select(c.found, c.name, false, c); else { select([], '', false); only = list; showList(); }
+  } else if (slot.length) select(slot.flatMap(s => s.rooms).filter((x, n, a) => a.findIndex(y => same(x, y)) === n), opened, false, null, slot);
+  else select(start, asked && (start.length === 1 ? title(start) : opened && !start.length ? opened : asked), false);
   if (spot && !asked) zoomTo([spot], false);
   const redo = () => { settle(); here().length ? zoomTo(here(), false) : spot && !label && spot.floor === floor ? zoomTo([spot], false) : fit(false); };
   let wide = innerWidth, tall = innerHeight, seen = 0;
