@@ -9,6 +9,7 @@
   const venue = VENUES[q.get('v')] || Object.values(VENUES)[0];
   const stage = $('stage'), plane = $('plane'), pic = $('pic'), svg = $('shapes');
   let floor, on = [], label = '', view = { x: 0, y: 0, s: 1 };
+  if (window.self !== window.top) document.documentElement.classList.add('framed');
   if (q.get('theme') === 'light') document.documentElement.dataset.theme = 'light';
 
   // ---------- finding rooms by name ----------

@@ -52,6 +52,7 @@
   #floors { top:62px; } #zoom { transition:bottom .2s; }
 
   #sheet { position:absolute; left:0; right:0; bottom:0; z-index:2; display:flex; flex-direction:column; max-height:56%; background:var(--card); border-top:1px solid var(--line); border-radius:16px 16px 0 0; padding-bottom:env(safe-area-inset-bottom); }
+  .framed #sheet { padding-bottom:16px; } /* inside an app the page can't see the phone's home bar, so leave room for it */
   #bar { display:flex; align-items:center; gap:4px; padding:0 6px 0 0; touch-action:none; }
   #open { position:relative; flex:1; min-width:0; min-height:72px; padding:16px 8px 10px 16px; border:0; background:none; text-align:left; display:grid; gap:2px; align-content:center; }
   #open:focus-visible { outline-offset:-3px; }
