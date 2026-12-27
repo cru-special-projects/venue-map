@@ -1,6 +1,8 @@
 // Address: index.html?v=Indianapolis&room=WR B - 1st Floor
 // v = the location, room = the Schedule tab's Location/Location text, used as written.
-// #s= holds the sessions to list when a room is tapped: title||room||start||end, rows split by ~~.
+// #s= holds the sessions to list when a room is tapped: title||room||start||end||rowID, rows split by ~~.
+// #o=...&s= adds the app's link to a session without its row ID, so tapping a listed session opens it in the app.
+// here = a room or place, for a sign that says "You are here". art = original shows the designer's images.
 // Everything after # stays on the phone; it is never sent to the web host.
 // theme = dark (the app's look, and the default) or light.
 (() => {
@@ -46,11 +48,13 @@
   const same = (a, b) => a.name === b.name && a.floor === b.floor;
   // Glide may send the text as typed, so a title like "100% Real" has a % that isn't a code. Keep those as they are.
   const loose = t => t.replace(/(%[0-9a-f]{2})+/gi, m => { try { return decodeURIComponent(m); } catch (e) { return m; } });
-  const raw = loose((location.hash.match(/s=(.*)/s) || [])[1] || '');
+  const raw = loose((location.hash.match(/[#&]s=(.*)/s) || [])[1] || '');
   const sessions = raw.split('~~').filter(Boolean).map(x => {
-    const [title, room, start, end] = x.split('||'), at = new Date(start), to = new Date(end);
-    return { title, at, to: isNaN(to) ? new Date(+at + 36e5) : to, rooms: match(room || '') };
+    const [title, room, start, end, id] = x.split('||'), at = new Date(start), to = new Date(end);
+    return { title, id: (id || '').trim(), at, to: isNaN(to) ? new Date(+at + 36e5) : to, rooms: match(room || '') };
   }).filter(s => s.title && !isNaN(s.at) && s.rooms.length).sort((a, b) => a.at - b.at);
+  // Only ever open a Glide app, whatever the link says.
+  const opens = (() => { try { const u = new URL(loose((location.hash.match(/[#&]o=([^&]*)/) || [])[1] || '')); return u.protocol === 'https:' && /(^|\.)glide\.page$/.test(u.hostname) ? u.href : ''; } catch (e) { return ''; } })();
   // An event in the whole ballroom also shows when someone taps one section of it.
   const happening = rooms => sessions.filter(s => s.rooms.some(x => rooms.some(r => same(r, x) || (x.whole && r.floor === x.floor && inside(r, x)))));
 
@@ -67,20 +71,32 @@
     list.forEach(s => {
       const d = s.at.toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric' });
       if (d !== day) add(el, 'h2', day = d);
-      const row = add(el, 'div', ''), live = s.at <= now && s.to > now;
+      const link = opens && s.id, row = add(el, link ? 'a' : 'div', ''), live = s.at <= now && s.to > now;
       add(row, 'time', (live ? 'Now, ' : '') + span(s)); add(row, 'b', s.title); row.classList.toggle('now', live);
+      if (link) { row.href = opens + encodeURIComponent(s.id); row.target = '_top'; row.onclick = () => row.classList.add('busy'); }
     });
     if (!list.length) add(el, 'p', gone ? 'Nothing else in this room.' : 'Nothing scheduled in this room.');
     el.scrollTop = 0;
   }
 
+  // ---------- landmarks and "you are here" ----------
+  const away2 = (r, x, y) => { const b = box(r); return Math.hypot(Math.max(b[0] - x, 0, x - b[2]), Math.max(b[1] - y, 0, y - b[3])); };
+  function near(r) {
+    const b0 = box(r);
+    if (Math.max(b0[2] - b0[0], b0[3] - b0[1]) > 450) return ''; // too big a room for "near" to help
+    const m = (r.floor.marks || []).filter(k => !clean(r.name).startsWith(k[0])).map(k => [away2(r, k[1], k[2]), k[0]]).sort((a, b) => a[0] - b[0])[0];
+    return m && m[0] < 260 ? ', near the ' + m[1] : '';
+  }
+  const spot = match(q.get('here') || '')[0];
+
   // ---------- the card at the bottom ----------
   function card() {
     const now = new Date(), list = happening(on), next = list.find(s => s.to > now), away = on.length && !here().length;
     const can = list.length > 0, on_ = [...new Set(on.map(r => r.floor.name))];
-    let line = on.length ? (on_.length > 1 ? 'On ' + on_.length + ' floors' : on_[0]) : label ? 'Not marked on this map' : 'Tap a room to see what\'s there';
+    let line = on.length ? (on_.length > 1 ? 'On ' + on_.length + ' floors' : on_[0] + (on.length < 4 ? near(on[0]) : '')) : spot && !label ? 'You are here: ' + (spot.say || spot.name) + '. Where to?' : label ? 'Not marked on this map' : 'Tap a room to see what\'s there';
     if (sessions.length && on.length && !can && !on.every(r => r.plain)) line += '. Nothing scheduled';
     if (can) line += next ? (next.at <= now ? `. Now: ${next.title}` : `. Next: ${next.title}, ${next.at.toLocaleDateString('en-US', { weekday: 'short' })} ${clock(next.at)}`) : '. Nothing else in this room';
+    if (spot && on.length && on_.length === 1 && on[0].floor !== spot.floor) line = 'Go to the ' + line;
     $('what').textContent = label || venue.title;
     $('where').textContent = line;
     $('sheet').classList.toggle('can', can);
@@ -118,12 +134,13 @@
     });
     [...$('quick').children].forEach(b => b.setAttribute('aria-pressed', on.length > 0 && b.p.name === label));
   }
+  const art = f => q.get('art') === 'original' && f.original || f.image;
   function showFloor(f) {
     if (floor === f) return;
     floor = f;
     plane.style.width = f.w + 'px'; plane.style.height = f.h + 'px';
     $('oops').hidden = true;
-    pic.src = f.image; pic.alt = venue.title + ', ' + f.name;
+    pic.src = art(f); pic.alt = venue.title + ', ' + f.name;
     svg.setAttribute('viewBox', `0 0 ${f.w} ${f.h}`);
   }
   const title = rooms => rooms.map(r => r.say || r.name).join(', ');
@@ -155,6 +172,8 @@
     const edge = (p, len, a, b) => Math.min(len * .6 - a * s, Math.max(len * .4 - b * s, p));
     view = { s, x: edge(v.x, w, c[0], c[2]), y: edge(v.y, h, c[1], c[3]) };
     plane.style.transform = `translate(${view.x}px,${view.y}px) scale(${s})`;
+    $('dot').hidden = !spot || spot.floor !== floor;
+    if (!$('dot').hidden) { const b = box(spot); $('dot').style.transform = `translate(${view.x + (b[0] + b[2]) / 2 * s}px,${view.y + (b[1] + b[3]) / 2 * s}px)`; }
     const lit = here();
     if (lit.length) {
       const b = lit.map(box), x = (Math.min(...b.map(k => k[0])) + Math.max(...b.map(k => k[2]))) / 2, y = Math.min(...b.map(k => k[1]));
@@ -259,7 +278,7 @@
     if (Math.abs(d) > 24 && !$('more').hidden) { dragged = true; pull(d < 0); }
   };
   bar.onclick = () => { if (dragged) { dragged = false; return; } if (!$('more').hidden) $('more').onclick(); else if (!$('back').hidden) $('back').onclick(); };
-  $('again').onclick = () => { $('oops').hidden = true; pic.src = floor.image + '?' + Date.now(); };
+  $('again').onclick = () => { $('oops').hidden = true; pic.src = art(floor) + '?' + Date.now(); };
   pic.onerror = () => { $('oops').hidden = false; };
 
   // ---------- search ----------
@@ -289,10 +308,10 @@
 
   // ---------- start ----------
   const asked = (q.get('room') || '').trim(), start = match(asked);
-  showFloor(start.length ? start[0].floor : venue.floors[0]);
-  const begin = () => select(start, asked && (start.length === 1 ? title(start) : asked), false);
-  begin();
-  const redo = () => { settle(); here().length ? zoomTo(here(), false) : fit(false); };
+  showFloor(start.length ? start[0].floor : spot ? spot.floor : venue.floors[0]);
+  select(start, asked && (start.length === 1 ? title(start) : asked), false);
+  if (spot && !asked) zoomTo([spot], false);
+  const redo = () => { settle(); here().length ? zoomTo(here(), false) : spot && !label && spot.floor === floor ? zoomTo([spot], false) : fit(false); };
   let wide = innerWidth, tall = innerHeight, seen = 0;
   // Glide can make its frame taller than the phone. Use only the part that shows, so the card is never below the screen.
   const watch = new IntersectionObserver(all => {

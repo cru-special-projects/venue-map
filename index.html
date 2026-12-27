@@ -35,6 +35,7 @@
   .halo, .edge { fill:none; pointer-events:none; vector-effect:non-scaling-stroke; stroke-linejoin:round; }
   .halo { stroke:#fff; stroke-width:8; } .edge { stroke:var(--ink); stroke-width:3.5; fill:var(--accent); fill-opacity:.32; }
   #tag { position:absolute; left:0; top:0; max-width:230px; padding:5px 10px; border-radius:8px; background:var(--ink); color:#fff; font-size:14px; font-weight:600; line-height:1.25; text-align:center; pointer-events:none; }
+  #dot { position:absolute; left:-10px; top:-10px; width:20px; height:20px; border-radius:50%; background:#1a6fe0; border:3px solid #fff; box-shadow:0 0 0 7px #1a6fe040, 0 1px 5px #0006; pointer-events:none; }
   #tag::after { content:""; position:absolute; left:calc(50% - 6px); bottom:-6px; border:6px solid transparent; border-top-color:var(--ink); border-bottom:0; }
 
   #quick { position:absolute; left:0; right:0; top:0; display:flex; gap:8px; padding:10px; overflow-x:auto; overscroll-behavior-x:contain; touch-action:pan-x; -webkit-overflow-scrolling:touch; scrollbar-width:none; }
@@ -65,7 +66,10 @@
 
   #events { overflow:auto; overscroll-behavior:contain; padding-bottom:12px; }
   #events h2 { position:sticky; top:0; margin:0; padding:8px 16px; background:var(--tile); color:var(--link); font-size:14px; font-weight:600; }
-  #events div { padding:10px 16px 11px; border-bottom:1px solid var(--line); }
+  #events div, #events a { display:block; padding:10px 16px 11px; border-bottom:1px solid var(--line); }
+  #events a { position:relative; padding-right:40px; color:inherit; text-decoration:none; }
+  #events a::after { content:""; position:absolute; right:18px; top:calc(50% - 5px); width:9px; height:9px; border:solid var(--link); border-width:2px 2px 0 0; transform:rotate(45deg); }
+  #events a.busy { opacity:.55; }
   #events time { display:block; color:var(--soft); font-size:14px; font-variant-numeric:tabular-nums; }
   #events b { font-weight:600; } #events .now time { color:var(--link); font-weight:600; }
   #events p { margin:0; padding:14px 16px; color:var(--soft); }
@@ -90,7 +94,7 @@
     <button id="cancel" hidden>Cancel</button>
   </header>
   <main>
-    <div id="stage"><div id="plane"><img id="pic" alt=""><svg id="shapes" aria-hidden="true"></svg></div><div id="tag" hidden></div></div>
+    <div id="stage"><div id="plane"><img id="pic" alt=""><svg id="shapes" aria-hidden="true"></svg></div><div id="dot" hidden></div><div id="tag" hidden></div></div>
     <div id="quick" role="group" aria-label="Quick places"></div>
     <div id="floors" class="stack" role="group" aria-label="Floor"></div>
     <div id="zoom" class="stack" role="group" aria-label="Zoom">

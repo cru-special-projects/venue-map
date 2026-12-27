@@ -1,7 +1,7 @@
 // Saves the page and every floor image on the first visit, so the map opens on bad wifi.
 // Images: show the saved copy. Page and code: try for a fresh copy for 2.5 seconds, then use the saved one.
-const BOX = 'venue-map-7';
-const FILES = ['./', 'index.html', 'map.js', 'venues.js', 'img/indy-1st.webp', 'img/indy-2nd.webp', 'img/indy-3rd.webp'];
+const BOX = 'venue-map-8';
+const FILES = ['./', 'index.html', 'map.js', 'venues.js', 'img/indy-1st.svg', 'img/indy-2nd.svg', 'img/indy-3rd.svg'];
 self.addEventListener('install', e => { self.skipWaiting(); e.waitUntil(caches.open(BOX).then(c => c.addAll(FILES.map(f => new Request(f, { cache: 'reload' }))))); });
 self.addEventListener('activate', e => e.waitUntil(caches.keys().then(k => Promise.all(k.filter(n => n.startsWith('venue-map-') && n !== BOX).map(n => caches.delete(n)))).then(() => self.clients.claim())));
 self.addEventListener('fetch', e => {
