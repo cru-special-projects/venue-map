@@ -2,12 +2,23 @@
 // Room corners are [x, y] on a grid that is w wide and h tall, laid over the floor image.
 // A plain [left, top, right, bottom] list is a box; a list of [x, y] pairs is any other shape.
 // "also" lists other names the Schedule uses for the same place.
+// "crop" is the building itself [left, top, right, bottom], so the map opens without the blank edges.
+// plain: true means nothing is ever scheduled there, so the card doesn't mention sessions.
+// "places" are everyday names people look for; the ones with quick: true get a button above the map.
 window.VENUES = {
   Indianapolis: {
     title: "JW Marriott Indianapolis",
+    places: [
+      { name: "Info Desk", rooms: ["Info Desk"], quick: true },
+      { name: "Restrooms", rooms: ["Restrooms, 1st floor", "Restrooms by Griffin Hall", "Restrooms by FedEx", "Restrooms by 205", "Restrooms, 3rd floor"], also: ["bathroom"], quick: true },
+      { name: "Prayer Room", rooms: ["304", "305", "306"], quick: true },
+      { name: "Main Sessions", rooms: ["Grand Ballroom"], quick: true },
+      { name: "Bookstore", rooms: ["Bookstore"], quick: true },
+      { name: "Sensory Friendly Room", rooms: ["311"] }
+    ],
     floors: [
       {
-        name: "1st floor", short: "1", image: "img/indy-1st.webp", w: 2296, h: 1616,
+        name: "1st floor", short: "1st", image: "img/indy-1st.webp", w: 2296, h: 1616, crop: [100, 225, 2240, 1600],
         rooms: [
           { name: "WR A", say: "White River A", at: [1548, 234, 1824, 443] },
           { name: "WR B", say: "White River B", at: [1548, 443, 1824, 644] },
@@ -30,12 +41,12 @@ window.VENUES = {
           { name: "107", at: [1018, 1255, 1221, 1418] },
           { name: "108", at: [814, 1255, 963, 1418] },
           { name: "109", at: [110, 1420, 312, 1588] },
-          { name: "Registration", at: [614, 1257, 814, 1348] },
-          { name: "Restrooms, 1st floor", at: [2020, 1125, 2230, 1185] }
+          { name: "Registration", plain: true, at: [614, 1257, 814, 1348] },
+          { name: "Restrooms, 1st floor", plain: true, at: [2020, 1125, 2230, 1185] }
         ]
       },
       {
-        name: "2nd floor", short: "2", image: "img/indy-2nd.webp", w: 2296, h: 1616,
+        name: "2nd floor", short: "2nd", image: "img/indy-2nd.webp", w: 2296, h: 1616, crop: [40, 85, 2262, 1312],
         rooms: [
           { name: "Griffin Hall", also: ["Griffin Exhibition Hall"], at: [[1033, 493], [1460, 493], [1464, 520], [1503, 520], [1503, 996], [1574, 996], [1574, 1104], [1033, 1104]] },
           { name: "201", at: [918, 967, 1033, 1102] },
@@ -47,15 +58,16 @@ window.VENUES = {
           { name: "207", at: [455, 1174, 569, 1259] },
           { name: "208", at: [47, 1161, 164, 1292] },
           { name: "209", at: [47, 994, 165, 1161] },
-          { name: "Starbucks", at: [1576, 1005, 1712, 1072] },
-          { name: "FedEx Business Center", at: [[1504, 730], [1665, 730], [1684, 840], [1504, 879]] },
-          { name: "Skywalk to Convention Center", at: [1890, 1093, 2256, 1157] },
-          { name: "Restrooms by Griffin Hall", at: [[1503, 520], [1637, 506], [1646, 620], [1503, 638]] },
-          { name: "Restrooms by 205", at: [307, 938, 455, 1101] }
+          { name: "Starbucks", plain: true, at: [1576, 1005, 1712, 1072] },
+          { name: "FedEx Business Center", plain: true, at: [[1504, 730], [1665, 730], [1684, 840], [1504, 879]] },
+          { name: "Skywalk to Convention Center", plain: true, at: [1890, 1093, 2256, 1157] },
+          { name: "Restrooms by Griffin Hall", plain: true, at: [[1503, 520], [1637, 506], [1646, 620], [1503, 638]] },
+          { name: "Restrooms by FedEx", plain: true, at: [[1504, 668], [1651, 652], [1665, 730], [1504, 730]] },
+          { name: "Restrooms by 205", plain: true, at: [307, 938, 455, 1101] }
         ]
       },
       {
-        name: "3rd floor", short: "3", image: "img/indy-3rd.webp", w: 2296, h: 1616,
+        name: "3rd floor", short: "3rd", image: "img/indy-3rd.webp", w: 2296, h: 1616, crop: [318, 34, 2106, 1464],
         rooms: [
           { name: "Grand Ballroom", also: ["JW Grand Ballroom"], at: [588, 803, 1431, 1288] },
           { name: "300", at: [[1604, 41], [1700, 72], [1686, 114], [1590, 86]] },
@@ -73,9 +85,9 @@ window.VENUES = {
           { name: "312", at: [[1524, 946], [1620, 932], [1632, 996], [1534, 1013]] },
           { name: "313", at: [326, 1338, 439, 1456] },
           { name: "314", at: [326, 1207, 439, 1338] },
-          { name: "Info Desk", at: [[1658, 992], [1745, 984], [1752, 1024], [1664, 1038]] },
-          { name: "Bookstore", at: [1456, 1216, 1856, 1361] },
-          { name: "Restrooms, 3rd floor", at: [[1512, 814], [1722, 808], [1728, 912], [1524, 942]] }
+          { name: "Info Desk", plain: true, at: [[1658, 992], [1745, 984], [1752, 1024], [1664, 1038]] },
+          { name: "Bookstore", plain: true, at: [1456, 1216, 1856, 1361] },
+          { name: "Restrooms, 3rd floor", plain: true, at: [[1512, 814], [1722, 808], [1728, 912], [1524, 942]] }
         ]
       }
     ]

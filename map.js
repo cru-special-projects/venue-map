@@ -2,17 +2,21 @@
 // v = the location, room = the Schedule tab's Location/Location text, used as written.
 // #s= holds the sessions to list when a room is tapped: title||room||start||end, rows split by ~~.
 // Everything after # stays on the phone; it is never sent to the web host.
+// theme = dark (the app's look, and the default) or light.
 (() => {
   const $ = id => document.getElementById(id);
   const q = new URLSearchParams(location.search);
   const venue = VENUES[q.get('v')] || Object.values(VENUES)[0];
   const stage = $('stage'), plane = $('plane'), pic = $('pic'), svg = $('shapes');
-  let floor, on = [], view = { x: 0, y: 0, s: 1 };
+  let floor, on = [], label = '', view = { x: 0, y: 0, s: 1 };
+  if (q.get('theme') === 'light') document.documentElement.dataset.theme = 'light';
 
   // ---------- finding rooms by name ----------
   const clean = s => (s || '').toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
   const all = venue.floors.flatMap(f => f.rooms.map(r => ({ ...r, floor: f })));
   const named = t => all.filter(r => [r.name, r.say, ...(r.also || [])].some(n => n && clean(n) === clean(t)));
+
+  const places = (venue.places || []).map(p => ({ ...p, found: p.rooms.flatMap(n => all.filter(r => r.name === n)) })).filter(p => p.found.length);
 
   // "101-102", "304-306", "WR B - 1st Floor", "Room 105" all come from the Schedule tab.
   function match(text) {
@@ -20,6 +24,8 @@
     const t = text.replace(/\s*(-|\/\/|,|\()\s*\d+(st|nd|rd|th) floor\)?\s*$/i, '').replace(/^(room|rm\.?)\s+/i, '').trim();
     const hit = named(text).length ? named(text) : named(t);
     if (hit.length) return hit;
+    const place = places.find(p => clean(p.name) === clean(t));
+    if (place) return place.found.filter(r => r.floor === place.found[0].floor);
     const range = t.match(/^(.*?)(\d+|[a-z])\s*[-–]\s*(\d+|[a-z])$/i);
     if (range) {
       const [, pre, a, b] = range, num = /^\d+$/.test(a);
@@ -47,27 +53,70 @@
   // An event in the whole ballroom also shows when someone taps one section of it.
   const happening = rooms => sessions.filter(s => s.rooms.some(x => rooms.some(r => same(r, x) || (x.whole && r.floor === x.floor && inside(r, x)))));
 
-  function showEvents(rooms, earlier) {
-    const el = $('events'), all = happening(rooms), now = new Date();
-    el.hidden = !sessions.length || !rooms.length; el.innerHTML = '';
-    if (el.hidden) return;
+  const clock = d => d.toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' });
+  const span = s => { const a = clock(s.at), b = clock(s.to); return (a.slice(-2) === b.slice(-2) ? a.slice(0, -3) : a) + ' - ' + b; };
+  const add = (to, tag, text) => { const n = document.createElement(tag); n.textContent = text; to.append(n); return n; };
+
+  function showEvents(earlier) {
+    const el = $('events'), all = happening(on), now = new Date();
+    el.innerHTML = '';
     const list = earlier ? all : all.filter(s => s.to > now), gone = all.length - list.length;
     let day = '';
-    const add = (tag, text, to = el) => { const n = document.createElement(tag); n.textContent = text; to.append(n); return n; };
-    if (gone) add('button', `Show ${gone} earlier`).onclick = () => showEvents(rooms, true);
+    if (gone) add(el, 'button', `Show ${gone} earlier`).onclick = () => showEvents(true);
     list.forEach(s => {
       const d = s.at.toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric' });
-      if (d !== day) add('h2', day = d);
-      const p = add('p', ''); add('time', s.at.toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' }), p);
-      const on = s.at <= now && s.to > now; add('span', (on ? 'Now: ' : '') + s.title, p); p.classList.toggle('now', on);
+      if (d !== day) add(el, 'h2', day = d);
+      const row = add(el, 'div', ''), live = s.at <= now && s.to > now;
+      add(row, 'time', (live ? 'Now, ' : '') + span(s)); add(row, 'b', s.title); row.classList.toggle('now', live);
     });
-    if (!list.length) add('p', gone ? 'Nothing else in this room.' : 'Nothing scheduled in this room.');
+    if (!list.length) add(el, 'p', gone ? 'Nothing else in this room.' : 'Nothing scheduled in this room.');
     el.scrollTop = 0;
   }
+
+  // ---------- the card at the bottom ----------
+  function card() {
+    const now = new Date(), list = happening(on), next = list.find(s => s.to > now), away = on.length && !here().length;
+    const can = list.length > 0, on_ = [...new Set(on.map(r => r.floor.name))];
+    let line = on.length ? (on_.length > 1 ? 'On ' + on_.length + ' floors' : on_[0]) : label ? 'Not marked on this map' : 'Tap a room to see what\'s there';
+    if (sessions.length && on.length && !can && !on.every(r => r.plain)) line += '. Nothing scheduled';
+    if (can) line += next ? (next.at <= now ? `. Now: ${next.title}` : `. Next: ${next.title}, ${next.at.toLocaleDateString('en-US', { weekday: 'short' })} ${clock(next.at)}`) : '. Nothing else in this room';
+    $('what').textContent = label || venue.title;
+    $('where').textContent = line;
+    $('sheet').classList.toggle('can', can);
+    $('more').hidden = !can || !!away; $('back').hidden = !away; $('clear').hidden = !on.length && !label;
+    if (!can) lift(false);
+  }
+  function lift(up) {
+    $('sheet').classList.toggle('up', up); $('events').hidden = !up;
+    $('open').setAttribute('aria-expanded', up); $('more').setAttribute('aria-label', up ? 'Hide sessions' : 'Show sessions');
+    if (up) showEvents();
+    $('app').classList.toggle('reading', up);
+    settle();
+  }
+  const settle = () => { $('zoom').style.bottom = $('sheet').offsetHeight + 10 + 'px'; };
 
   // ---------- drawing ----------
   const points = at => Array.isArray(at[0]) ? at : [[at[0], at[1]], [at[2], at[1]], [at[2], at[3]], [at[0], at[3]]];
 
+  const here = () => on.filter(r => r.floor === floor);
+  function draw() {
+    // Whole-ballroom shapes go underneath, so a tap picks the smaller room on top.
+    let html = [...floor.rooms].sort((a, b) => !!b.whole - !!a.whole)
+      .map(r => `<polygon class="room" data-i="${floor.rooms.indexOf(r)}" points="${points(r.at).join(' ')}"/>`).join('');
+    const lit = here().map(r => points(r.at));
+    if (lit.length) {
+      html += `<path class="dim" d="M0 0H${floor.w}V${floor.h}H0Z${lit.map(p => 'M' + p.join('L') + 'Z').join('')}"/>`;
+      html += lit.map(p => `<polygon class="halo" points="${p.join(' ')}"/>`).join('') + lit.map(p => `<polygon class="edge" points="${p.join(' ')}"/>`).join('');
+    }
+    svg.innerHTML = html;
+    $('tag').hidden = !lit.length; $('tag').textContent = label;
+    [...$('floors').children].forEach(b => {
+      b.setAttribute('aria-pressed', b.f === floor);
+      const has = on.some(r => r.floor === b.f); b.classList.toggle('has', has);
+      b.setAttribute('aria-label', b.f.name + (has ? ', has ' + label : ''));
+    });
+    [...$('quick').children].forEach(b => b.setAttribute('aria-pressed', on.length > 0 && b.p.name === label));
+  }
   function showFloor(f) {
     if (floor === f) return;
     floor = f;
@@ -75,54 +124,78 @@
     $('oops').hidden = true;
     pic.src = f.image; pic.alt = venue.title + ', ' + f.name;
     svg.setAttribute('viewBox', `0 0 ${f.w} ${f.h}`);
-    // Whole-ballroom shapes go underneath, so a tap picks the smaller room on top.
-    svg.innerHTML = [...f.rooms].sort((a, b) => !!b.whole - !!a.whole)
-      .map(r => `<polygon class="room" data-i="${f.rooms.indexOf(r)}" points="${points(r.at).join(' ')}"/>`).join('');
-    [...$('floors').children].forEach((b, i) => b.setAttribute('aria-pressed', venue.floors[i] === f));
   }
+  const title = rooms => rooms.map(r => r.say || r.name).join(', ');
 
-  function select(rooms, label, move = true) {
-    on = rooms;
+  function select(rooms, text, smooth = true) {
+    on = rooms; label = text || title(rooms);
+    const jump = rooms.length && floor !== rooms[0].floor;
     if (rooms.length) showFloor(rooms[0].floor);
-    const idx = rooms.map(r => floor.rooms.findIndex(x => x.name === r.name));
-    svg.querySelectorAll('.room').forEach(p => p.classList.toggle('on', idx.includes(+p.dataset.i)));
-    $('what').textContent = rooms.length ? label || rooms.map(r => r.say || r.name).join(', ') : label || venue.title;
-    $('where').textContent = rooms.length ? floor.name : label ? 'Not marked on this map' : floor.name + '. Tap a room or search.';
-    showEvents(rooms);
-    if (move) rooms.length ? zoomTo(rooms) : fit(); else place(view);
+    closeList(); lift(false); card(); draw(); settle();
+    if (rooms.length) zoomTo(here(), smooth && !jump); else fit(smooth);
   }
+  // Places on several floors, such as restrooms: start with the floor on screen.
+  const go = p => select([...p.found].sort((a, b) => (b.floor === floor) - (a.floor === floor)), p.name);
 
   // ---------- moving ----------
   const size = () => ({ w: stage.clientWidth, h: stage.clientHeight });
-  const fitScale = () => Math.min(size().w / floor.w, size().h / floor.h);
+  // The part of the map not covered by the buttons and the card.
+  const clear = () => { const { w, h } = size(); return { x: 8, y: 58, w: w - 16, h: Math.max(90, h - 66 - $('sheet').offsetHeight) }; };
+  const crop = () => floor.crop || [0, 0, floor.w, floor.h];
+  const fitScale = () => { const c = crop(), a = clear(); return Math.min((a.w - 52) / (c[2] - c[0]), a.h / (c[3] - c[1])); };
+  function frame(x0, y0, x1, y1, s, cx) {
+    const a = clear();
+    return { s, x: (cx ?? a.x + a.w / 2) - (x0 + x1) / 2 * s, y: a.y + a.h / 2 - (y0 + y1) / 2 * s };
+  }
+  let run = 0;
   function place(v) {
-    const { w, h } = size(), min = fitScale();
-    const s = Math.max(min, Math.min(v.s, min * 12));
-    const edge = (p, box, len) => len <= box ? (box - len) / 2 : Math.min(box * .3, Math.max(box * .7 - len, p));
-    view = { s, x: edge(v.x, w, floor.w * s), y: edge(v.y, h, floor.h * s) };
+    const { w, h } = size(), min = fitScale(), c = crop();
+    const s = Math.max(min * .9, Math.min(v.s, min * 12));
+    const edge = (p, len, a, b) => Math.min(len * .6 - a * s, Math.max(len * .4 - b * s, p));
+    view = { s, x: edge(v.x, w, c[0], c[2]), y: edge(v.y, h, c[1], c[3]) };
     plane.style.transform = `translate(${view.x}px,${view.y}px) scale(${s})`;
+    const lit = here();
+    if (lit.length) {
+      const b = lit.map(box), x = (Math.min(...b.map(k => k[0])) + Math.max(...b.map(k => k[2]))) / 2, y = Math.min(...b.map(k => k[1]));
+      // Separate spots (two restrooms) get the tag over the first one, not over the gap.
+      const wide = lit.length > 1 && !b.every((k, i) => !i || b.some((m, j) => j < i && k[0] <= m[2] + 40 && k[2] >= m[0] - 40 && k[1] <= m[3] + 40 && k[3] >= m[1] - 40));
+      const tx = wide ? (b[0][0] + b[0][2]) / 2 : x, ty = wide ? b[0][1] : y;
+      $('tag').style.transform = `translate(${view.x + tx * s}px,${view.y + ty * s - 9}px) translate(-50%,-100%)`;
+    }
   }
-  const fit = () => place({ x: 0, y: 0, s: 0 });
-  function zoomTo(rooms) {
-    const p = rooms.flatMap(r => points(r.at)), xs = p.map(a => a[0]), ys = p.map(a => a[1]);
-    const x0 = Math.min(...xs), x1 = Math.max(...xs), y0 = Math.min(...ys), y1 = Math.max(...ys), { w, h } = size();
+  const still = matchMedia('(prefers-reduced-motion:reduce)');
+  function glide(to, smooth = true) {
+    const id = ++run, from = { ...view }, t0 = performance.now();
+    if (!smooth || still.matches || document.hidden) return place(to);
+    const step = t => {
+      if (id !== run) return;
+      const k = Math.min(1, (t - t0) / 300), e = 1 - (1 - k) ** 3, s = from.s * (to.s / from.s) ** e;
+      // Move so the zoom heads straight for the target.
+      const m = to.s === from.s ? e : (s - from.s) / (to.s - from.s);
+      place({ s, x: from.x + (to.x - from.x) * m, y: from.y + (to.y - from.y) * m });
+      if (k < 1) requestAnimationFrame(step);
+    };
+    requestAnimationFrame(step);
+  }
+  const fit = smooth => { const c = crop(), a = clear(); glide(frame(...c, fitScale(), a.x + (a.w - 52) / 2), smooth); };
+  function zoomTo(rooms, smooth) {
+    const b = rooms.map(box), x0 = Math.min(...b.map(k => k[0])), y0 = Math.min(...b.map(k => k[1])), x1 = Math.max(...b.map(k => k[2])), y1 = Math.max(...b.map(k => k[3])), a = clear();
     // Leave the room at about a third of the screen so the halls around it still show.
-    const s = Math.min(w * .34 / (x1 - x0), h * .34 / (y1 - y0), fitScale() * 3.2);
-    const k = Math.max(s, fitScale());
-    place({ s: k, x: w / 2 - (x0 + x1) / 2 * k, y: h / 2 - (y0 + y1) / 2 * k });
+    const s = Math.max(fitScale(), Math.min(a.w * .4 / (x1 - x0), a.h * .4 / (y1 - y0), fitScale() * 3));
+    glide(frame(x0, y0, x1, y1, s), smooth);
   }
-  function zoomAt(cx, cy, factor) {
-    const min = fitScale(), s = Math.max(min, Math.min(view.s * factor, min * 12)), k = s / view.s;
-    place({ s, x: cx - (cx - view.x) * k, y: cy - (cy - view.y) * k });
+  function zoomed(cx, cy, factor) {
+    const min = fitScale(), s = Math.max(min * .9, Math.min(view.s * factor, min * 12)), k = s / view.s;
+    return { s, x: cx - (cx - view.x) * k, y: cy - (cy - view.y) * k };
   }
+  const middle = f => { const a = clear(); glide(zoomed(a.x + a.w / 2, a.y + a.h / 2, f)); };
 
   // ---------- fingers ----------
   // Handled here, because Glide apps turn off the browser's own pinch zoom.
   const down = new Map(); let moved = 0, lastTap = 0, pinched = false;
   const local = e => { const b = stage.getBoundingClientRect(); return { x: e.clientX - b.left, y: e.clientY - b.top }; };
   stage.addEventListener('pointerdown', e => {
-    if (!plane.contains(e.target) && e.target !== stage) return;
-    stage.setPointerCapture(e.pointerId);
+    run++; stage.setPointerCapture(e.pointerId);
     if (!down.size) { moved = 0; pinched = false; }
     down.set(e.pointerId, local(e));
     if (down.size > 1) pinched = true;
@@ -133,72 +206,101 @@
     if (other) {
       const o = other[1], d0 = Math.hypot(was.x - o.x, was.y - o.y), d1 = Math.hypot(now.x - o.x, now.y - o.y);
       place({ ...view, x: view.x + (now.x - was.x) / 2, y: view.y + (now.y - was.y) / 2 });
-      if (d0 > 0) zoomAt((now.x + o.x) / 2, (now.y + o.y) / 2, d1 / d0);
+      if (d0 > 0) place(zoomed((now.x + o.x) / 2, (now.y + o.y) / 2, d1 / d0));
     } else {
       moved += Math.hypot(now.x - was.x, now.y - was.y);
-      place({ ...view, x: view.x + now.x - was.x, y: view.y + now.y - was.y });
+      if (moved > 6) place({ ...view, x: view.x + now.x - was.x, y: view.y + now.y - was.y });
     }
     down.set(e.pointerId, now);
   });
-  const lift = e => {
+  // How far a tap is from a room, in screen pixels. Zero means inside its box.
+  const gap = (r, p) => { const b = box(r), x = (p.x - view.x) / view.s, y = (p.y - view.y) / view.s; return Math.hypot(Math.max(b[0] - x, 0, x - b[2]), Math.max(b[1] - y, 0, y - b[3])) * view.s; };
+  function tap(p, e) {
+    const hit = document.elementsFromPoint(e.clientX, e.clientY).find(n => n.classList && n.classList.contains('room'));
+    const near = floor.rooms.filter(r => !r.whole).map(r => ({ r, d: gap(r, p) })).filter(k => k.d < 16).sort((a, b) => a.d - b.d);
+    const r = hit ? floor.rooms[+hit.dataset.i] : near[0] && near[0].r;
+    if (!r) return;
+    const b = box(r), small = Math.min(b[2] - b[0], b[3] - b[1]) * view.s < 24;
+    // Tiny rooms packed together: zoom in first, so the next tap can't miss.
+    if (small && near.length > 1 && view.s < fitScale() * 2) return glide(zoomed(p.x, p.y, 2.6));
+    select([{ ...r, floor }]);
+  }
+  const letGo = e => {
     const p = down.get(e.pointerId); if (!p) return;
     down.delete(e.pointerId);
     if (e.type !== 'pointerup' || down.size || pinched || moved > 8) return;
-    if (Date.now() - lastTap < 300) { zoomAt(p.x, p.y, 2); lastTap = 0; return; }
-    lastTap = Date.now();
-    const el = document.elementsFromPoint(e.clientX, e.clientY).find(n => n.classList && n.classList.contains('room'));
-    if (el) select([{ ...floor.rooms[+el.dataset.i], floor }]);
+    if (Date.now() - lastTap < 280) { glide(zoomed(p.x, p.y, 2)); lastTap = 0; return; }
+    lastTap = Date.now(); tap(p, e);
   };
-  stage.addEventListener('pointerup', lift);
-  stage.addEventListener('pointercancel', lift);
-  stage.addEventListener('wheel', e => {
-    if (e.target.closest('#list')) return;
-    e.preventDefault(); const p = local(e); zoomAt(p.x, p.y, Math.exp(-e.deltaY * (e.ctrlKey ? .01 : .002)));
-  }, { passive: false });
+  stage.addEventListener('pointerup', letGo);
+  stage.addEventListener('pointercancel', letGo);
+  stage.addEventListener('wheel', e => { e.preventDefault(); run++; const p = local(e); place(zoomed(p.x, p.y, Math.exp(-e.deltaY * (e.ctrlKey ? .01 : .002)))); }, { passive: false });
   // Older iPhones still try to zoom the whole page.
   document.addEventListener('gesturestart', e => e.preventDefault());
 
-  // ---------- controls ----------
-  venue.floors.forEach(f => {
-    const b = document.createElement('button');
-    b.textContent = f.short; b.setAttribute('aria-label', f.name);
-    b.onclick = () => { showFloor(f); $('list').hidden = true; select([]); };
-    $('floors').append(b);
+  // ---------- buttons ----------
+  [...venue.floors].reverse().forEach(f => {
+    const b = add($('floors'), 'button', f.short); b.f = f;
+    b.onclick = () => { showFloor(f); lift(false); card(); draw(); settle(); here().length ? zoomTo(here(), false) : fit(false); };
   });
   if (venue.floors.length < 2) $('floors').hidden = true;
-  $('fit').onclick = () => select([]);
+  places.filter(p => p.quick).forEach(p => { const b = add($('quick'), 'button', p.name); b.p = p; b.onclick = () => b.getAttribute('aria-pressed') === 'true' ? select([]) : go(p); });
+  $('in').onclick = () => middle(1.7); $('out').onclick = () => middle(1 / 1.7); $('fit').onclick = () => { lift(false); fit(); };
+  $('clear').onclick = () => select([]);
+  $('back').onclick = () => select(on, label);
+  // Keep the room in view above the list.
+  const pull = up => { lift(up); zoomTo(here(), true); };
+  $('more').onclick = () => pull(!$('sheet').classList.contains('up'));
+  const bar = $('open'); let from = null, dragged = false;
+  bar.onpointerdown = e => { from = e.clientY; dragged = false; bar.setPointerCapture(e.pointerId); };
+  bar.onpointerup = e => {
+    const d = e.clientY - from;
+    if (Math.abs(d) > 24 && !$('more').hidden) { dragged = true; pull(d < 0); }
+  };
+  bar.onclick = () => { if (dragged) { dragged = false; return; } if (!$('more').hidden) $('more').onclick(); else if (!$('back').hidden) $('back').onclick(); };
   $('again').onclick = () => { $('oops').hidden = true; pic.src = floor.image + '?' + Date.now(); };
   pic.onerror = () => { $('oops').hidden = false; };
 
-  const find = $('find'), list = $('list');
-  const results = () => { const t = clean(find.value); return all.filter(r => clean([r.name, r.say, ...(r.also || [])].join(' ')).includes(t)); };
-  const pick = r => { list.hidden = true; find.value = ''; find.blur(); select([r]); };
+  // ---------- search ----------
+  const find = $('find'), listEl = $('list');
+  function closeList() { listEl.hidden = true; $('cancel').hidden = true; $('app').classList.remove('finding'); find.value = ''; find.blur(); }
+  const fits = r => clean([r.name, r.say, ...(r.also || [])].join(' ')).includes(clean(find.value));
   function showList() {
-    list.innerHTML = '';
-    const r = results();
-    r.forEach(x => {
-      const li = document.createElement('li'), b = document.createElement('button'), s = document.createElement('span');
-      b.textContent = x.say || x.name; s.textContent = x.floor.name; b.append(s); b.onclick = () => pick(x);
-      li.append(b); list.append(li);
+    listEl.innerHTML = '';
+    const p = places.filter(fits), rows = [];
+    const row = (text, act) => { const b = add(listEl, 'button', text); b.onclick = act; rows.push(act); };
+    if (p.length) { add(listEl, 'h2', 'Places'); p.forEach(x => row(x.name, () => go(x))); }
+    venue.floors.forEach(f => {
+      const r = all.filter(x => x.floor === f && fits(x) && !p.some(k => k.name === x.name));
+      if (r.length) { add(listEl, 'h2', f.name); r.forEach(x => row(x.say || x.name, () => select([x]))); }
     });
-    if (!r.length) list.innerHTML = '<p>No room by that name.</p>';
-    list.hidden = false;
+    if (!rows.length) add(listEl, 'p', 'No room by that name.');
+    listEl.hidden = false; $('cancel').hidden = false; $('app').classList.add('finding'); listEl.scrollTop = 0;
+    return rows;
   }
   find.addEventListener('focus', showList);
   find.addEventListener('input', showList);
   find.addEventListener('keydown', e => {
-    if (e.key === 'Enter' && results().length) pick(results()[0]);
-    if (e.key === 'Escape') { list.hidden = true; find.blur(); }
+    if (e.key === 'Enter') { const r = showList(); if (r.length) r[0](); }
+    if (e.key === 'Escape') closeList();
   });
-  stage.addEventListener('pointerdown', e => { if (!list.contains(e.target)) { list.hidden = true; find.blur(); } });
+  $('cancel').onclick = closeList;
 
   // ---------- start ----------
-  const asked = (q.get('room') || '').trim(), rooms = match(asked);
-  showFloor(rooms.length ? rooms[0].floor : venue.floors[0]);
-  select(rooms, asked && (rooms.length === 1 ? rooms[0].say || rooms[0].name : asked));
-  let last = size().w;
-  addEventListener('resize', () => { if (size().w !== last) { last = size().w; on.length ? zoomTo(on) : fit(); } else place(view); });
+  const asked = (q.get('room') || '').trim(), start = match(asked);
+  showFloor(start.length ? start[0].floor : venue.floors[0]);
+  const begin = () => select(start, asked && (start.length === 1 ? title(start) : asked), false);
+  begin();
+  const redo = () => { settle(); here().length ? zoomTo(here(), false) : fit(false); };
+  let wide = innerWidth, seen = 0;
+  // Glide can make its frame taller than the phone. Use only the part that shows, so the card is never below the screen.
+  new IntersectionObserver(([e]) => {
+    if (innerWidth !== wide) { wide = innerWidth; seen = 0; }
+    const h = Math.min(innerHeight, Math.max(seen, Math.round(e.intersectionRect.height), 420));
+    if (h !== seen) { seen = h; $('app').style.height = h + 'px'; redo(); }
+  }, { threshold: Array.from({ length: 41 }, (_, i) => i / 40) }).observe(document.documentElement);
+  addEventListener('resize', () => { if (innerWidth !== wide || seen > innerHeight) { wide = innerWidth; seen = innerHeight; $('app').style.height = '100%'; } if (listEl.hidden) redo(); });
   // Keep the page and floor images on the phone, so the map still opens on bad hotel wifi.
   if ('serviceWorker' in navigator && location.protocol.startsWith('http')) navigator.serviceWorker.register('sw.js').catch(() => {});
-  window.mapTest = { match, sessions, happening };
+  window.mapTest = { match, sessions, happening, go, places, state: () => ({ view, on: on.map(r => r.name), floor: floor.name, app: $('app').offsetHeight, inner: innerHeight }) };
 })();
