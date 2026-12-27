@@ -7,26 +7,32 @@
 // "marks" are landmarks [name, x, y] for the "near the elevators" line on the card.
 // "labels" are the big words and colored boxes drawn on the map; tapping one opens that place or room.
 // first: true means the label wins over the room it is printed on.
+// { campus: true } marks where the Campus Times button goes; its name and list come from the app's link.
 // "places" are everyday names people look for; the ones with quick: true get a button above the map.
 // 1st floor: the rooms with seminars on the 2026 Schedule. 3rd floor: the rooms the map's own label points to.
 const SEMINARS = [..."ABCDEFGHIJ"].map(x => "WR " + x).concat(["101", "102", "103", "104", "302", "303", "309", "310"]);
 window.VENUES = {
   Indianapolis: {
     title: "JW Marriott Indianapolis",
+    // Order: most-opened Info pages at Indy last season (Google Analytics, December 28, 2025 to January 1, 2026).
+    // The last three had no page views to go by.
     places: [
-      { name: "Info Desk", rooms: ["Info Desk"], quick: true },
-      { name: "Restrooms", rooms: ["Restrooms, 1st floor", "Restrooms by Griffin Hall", "Restrooms by FedEx", "Restrooms by 205", "Restrooms, 3rd floor"], also: ["bathroom"], quick: true },
-      { name: "Prayer Room", rooms: ["304", "305", "306"], quick: true },
+      { name: "Seminars", rooms: SEMINARS, also: ["Seminar Spaces"], quick: true },
       { name: "Main Sessions", rooms: ["Grand Ballroom"], quick: true },
+      { campus: true },
+      { name: "Festival of Opportunities", rooms: [..."ABCDEFGHIJ"].map(x => "WR " + x), quick: true },
       { name: "Bookstore", rooms: ["Bookstore"], quick: true },
-      { name: "Sensory Friendly Room", rooms: ["311"] },
-      { name: "Seminar Spaces", rooms: SEMINARS, also: ["seminars"] }
+      { name: "Check-In", rooms: ["101", "102"], also: ["Onsite Check-In", "Registration"], quick: true },
+      { name: "Prayer Room", rooms: ["304", "305", "306"], quick: true },
+      { name: "Restrooms", rooms: ["Restrooms, 1st floor", "Restrooms by Griffin Hall", "Restrooms by FedEx", "Restrooms by 205", "Restrooms, 3rd floor"], also: ["bathroom"], quick: true },
+      { name: "Info Desk", rooms: ["Info Desk"], quick: true },
+      { name: "Sensory Room", rooms: ["311"], also: ["Sensory Friendly Live Stream Room"], quick: true }
     ],
     floors: [
       {
         name: "1st floor", short: "1st", image: "img/indy-1st.webp", w: 2296, h: 1616, crop: [100, 225, 2240, 1600],
         labels: [
-          { place: "Seminar Spaces", at: [1262, 40, 1922, 150] },
+          { place: "Seminars", at: [1262, 40, 1922, 150] },
           { room: "WR Ballroom", at: [1262, 150, 1922, 220] },
           { room: "WR Ballroom", at: [1030, 625, 1385, 750], first: true }
         ],
@@ -61,7 +67,7 @@ window.VENUES = {
         name: "2nd floor", short: "2nd", image: "img/indy-2nd.webp", w: 2296, h: 1616, crop: [40, 85, 2262, 1312],
         marks: [["elevators", 1520, 185], ["elevators", 1516, 284], ["elevators", 1556, 943], ["elevators", 311, 1281], ["escalators", 880, 1216], ["escalators", 1766, 750], ["restrooms", 1575, 572], ["restrooms", 380, 1020]],
         rooms: [
-          { name: "Griffin Hall", also: ["Griffin Exhibition Hall"], at: [[1033, 493], [1460, 493], [1464, 520], [1503, 520], [1503, 996], [1574, 996], [1574, 1104], [1033, 1104]] },
+          { name: "Griffin Hall", also: ["Griffin Exhibition Hall", "Griffin Hall A", "Griffin Hall B"], at: [[1033, 493], [1460, 493], [1464, 520], [1503, 520], [1503, 996], [1574, 996], [1574, 1104], [1033, 1104]] },
           { name: "201", at: [918, 967, 1033, 1102] },
           { name: "202", at: [801, 967, 918, 1102] },
           { name: "203", at: [685, 967, 801, 1102] },
@@ -82,10 +88,10 @@ window.VENUES = {
       {
         name: "3rd floor", short: "3rd", image: "img/indy-3rd.webp", w: 2296, h: 1616, crop: [112, 34, 2106, 1464],
         labels: [
-          { place: "Seminar Spaces", at: [946, 98, 1430, 242] },
+          { place: "Seminars", at: [946, 98, 1430, 242] },
           { place: "Prayer Room", at: [946, 292, 1430, 436] },
           { place: "Info Desk", at: [946, 593, 1430, 737] },
-          { place: "Sensory Friendly Room", at: [1856, 622, 2099, 955] }
+          { place: "Sensory Room", at: [1856, 622, 2099, 955] }
         ],
         marks: [["elevators", 1560, 540], ["elevators", 1554, 625], ["elevators", 1600, 1131], ["elevators", 569, 1403], ["escalators", 1772, 1040], ["restrooms", 1620, 870]],
         rooms: [

@@ -2,6 +2,7 @@
 // v = the location, room = the Schedule tab's Location/Location text, used as written.
 // #s= holds the sessions to list when a room is tapped: title||room||start||end||rowID, rows split by ~~.
 // #o=...&s= adds the app's link to a session without its row ID, so tapping a listed session opens it in the app.
+// #c=Campus Times~~campus||room||date and time~~...& adds a button with that name that lists each campus's room. It goes before s=.
 // here = a room or place, for a sign that says "You are here".
 // Everything after # stays on the phone; it is never sent to the web host.
 // theme = dark (the app's look, and the default) or light.
@@ -21,14 +22,14 @@
   // Glide may send the text as typed, so a title like "100% Real" has a % that isn't a code. Keep those as they are.
   const loose = t => t.replace(/(%[0-9a-f]{2})+/gi, m => { try { return decodeURIComponent(m); } catch (e) { return m; } });
   // The room can come before the # or, better, after it (#room=...&s=...), where & and # in a name do no harm.
-  const wanted = (q.get('room') || loose((location.hash.match(/^#room=(.*?)(?=&o=|&s=|$)/s) || [])[1] || '')).trim();
+  const wanted = (q.get('room') || loose((location.hash.match(/^#room=(.*?)(?=&c=|&o=|&s=|$)/s) || [])[1] || '')).trim();
 
   // ---------- finding rooms by name ----------
   const clean = s => (s || '').toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
   const all = venue.floors.flatMap(f => f.rooms.map(r => ({ ...r, floor: f })));
   const named = t => all.filter(r => [r.name, r.say, ...(r.also || [])].some(n => n && clean(n) === clean(t)));
 
-  const places = (venue.places || []).map(p => ({ ...p, found: p.rooms.flatMap(n => all.filter(r => r.name === n)) })).filter(p => p.found.length);
+  const places = (venue.places || []).filter(p => p.rooms).map(p => ({ ...p, found: p.rooms.flatMap(n => all.filter(r => r.name === n)) })).filter(p => p.found.length);
 
   // "101-102", "304-306", "WR B - 1st Floor", "Room 105" all come from the Schedule tab.
   function match(text) {
@@ -38,6 +39,8 @@
     if (hit.length) return hit;
     const place = places.find(p => clean(p.name) === clean(t));
     if (place) return place.found.filter(r => r.floor === place.found[0].floor);
+    const gap = t.match(/\bbetween (\S+) (?:&|and) (\S+)$/i); // "Prefunction between 306 & 309": light up both rooms, the card says the rest
+    if (gap) return match(gap[1]).concat(match(gap[2]));
     const parts = t.split(/\s*(?:,|\/|&|\+| and )\s*/i).filter(Boolean);
     if (parts.length > 1) {
       const pre = (parts[0].match(/^(.*\s)\S+$/) || [])[1] || '';
@@ -70,10 +73,22 @@
   }).filter(s => s.title && !isNaN(s.at) && s.rooms.length).sort((a, b) => a.at - b.at);
   // Only ever open a Glide app, whatever the link says.
   const opens = (() => { try { const u = new URL(loose((location.hash.match(/[#&]o=([^&]*)/) || [])[1] || '')); return u.protocol === 'https:' && /(^|\.)glide\.page$/.test(u.hostname) ? u.href : ''; } catch (e) { return ''; } })();
+  const clock = d => d.toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' });
+  // Where each campus meets. The name differs by location: Campus Times, Community Times, Team Times.
+  const [meetName, ...meet] = loose((location.hash.match(/[#&]c=(.*?)(?=&o=|&s=|$)/s) || [])[1] || '').split('~~').map(x => x.trim()).filter(Boolean);
+  const campuses = [];
+  meet.forEach(x => {
+    const [name, room, when] = x.split('||').map(k => (k || '').replace(/[\s\u00a0\u202f]+/g, ' ').trim()), at = new Date(when || '');
+    if (!name || !room) return;
+    let c = campuses.find(k => k.name === name && k.room === room);
+    if (!c) campuses.push(c = { name, room, found: match(room), at: [] });
+    if (!isNaN(at)) c.at.push(at);
+  });
+  campuses.forEach(c => { c.at.sort((a, b) => a - b); c.when = c.at.map(d => d.toLocaleDateString('en-US', { weekday: 'short' }) + ' ' + clock(d)).join(' and '); });
+  campuses.sort((a, b) => a.name.localeCompare(b.name) || (a.at[0] || 0) - (b.at[0] || 0));
   // An event in the whole ballroom also shows when someone taps one section of it.
   const happening = rooms => sessions.filter(s => s.rooms.some(x => rooms.some(r => same(r, x) || (x.whole && r.floor === x.floor && inside(r, x)))));
 
-  const clock = d => d.toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' });
   const span = s => { if (s.guess) return clock(s.at); const a = clock(s.at), b = clock(s.to); return (a.slice(-2) === b.slice(-2) ? a.slice(0, -3) : a) + ' - ' + b; };
   const add = (to, tag, text) => { const n = document.createElement(tag); n.textContent = text; to.append(n); return n; };
 
@@ -109,8 +124,10 @@
     const now = new Date(), list = happening(on), next = list.find(s => s.to > now), away = on.length && !here().length;
     const can = list.length > 0, on_ = [...new Set(on.map(r => r.floor.name))];
     let line = on.length ? (on_.length > 1 ? 'On ' + on_.length + ' floors' : on_[0] + (on.length < 4 ? near(on[0]) : '')) : spot && !label ? 'You are here: ' + (spot.say || spot.name) + '. Where to?' : label ? 'Not marked on this map' : 'Tap a room to see what\'s there';
-    if (sessions.length && on.length && !can && !on.every(r => r.plain)) line += '. Nothing scheduled';
-    if (can) line += next ? (next.at <= now ? `. Now: ${next.title}` : `. Next: ${next.title}, ${next.at.toLocaleDateString('en-US', { weekday: 'short' })} ${clock(next.at)}`) : '. Nothing else in this room';
+    const c = campuses.find(c => c.name === label && c.found.length === on.length && c.found.every(r => on.some(k => same(k, r))));
+    if (c) line = c.room + (!on.length ? '. Not marked on this map' : /floor/i.test(c.room) ? '' : ', ' + on_[0]) + (c.when ? '. ' + c.when : '');
+    else if (sessions.length && on.length && !can && !on.every(r => r.plain)) line += '. Nothing scheduled';
+    if (can && !c) line += next ? (next.at <= now ? `. Now: ${next.title}` : `. Next: ${next.title}, ${next.at.toLocaleDateString('en-US', { weekday: 'short' })} ${clock(next.at)}`) : '. Nothing else in this room';
     if (spot && on.length && on_.length === 1 && on[0].floor !== spot.floor) line = 'Go to the ' + line;
     $('what').textContent = label || venue.title;
     $('where').textContent = line;
@@ -286,7 +303,11 @@
     b.onclick = () => { showFloor(f); lift(false); card(); draw(); settle(); here().length ? zoomTo(here(), false) : fit(false); };
   });
   if (venue.floors.length < 2) $('floors').hidden = true;
-  places.filter(p => p.quick).forEach(p => { const b = add($('quick'), 'button', p.name); b.p = p; b.onclick = () => b.getAttribute('aria-pressed') === 'true' ? select([]) : go(p); });
+  (venue.places || []).forEach(v => {
+    if (v.campus) { if (campuses.length) { const b = add($('quick'), 'button', meetName); b.p = {}; b.onclick = () => { only = true; find.focus(); showList(); }; } return; }
+    const p = places.find(k => k.name === v.name); if (!v.quick || !p) return;
+    const b = add($('quick'), 'button', p.name); b.p = p; b.onclick = () => b.getAttribute('aria-pressed') === 'true' ? select([]) : go(p);
+  });
   $('in').onclick = () => middle(1.7); $('out').onclick = () => middle(1 / 1.7); $('fit').onclick = () => { lift(false); fit(); };
   $('clear').onclick = () => select([]);
   $('back').onclick = () => select(on, label);
@@ -305,18 +326,24 @@
 
   // ---------- search ----------
   const find = $('find'), listEl = $('list');
-  function closeList() { listEl.hidden = true; $('cancel').hidden = true; $('app').classList.remove('finding'); find.value = ''; find.blur(); }
+  let only = false; // true while picking a campus
+  function closeList() { listEl.hidden = true; $('cancel').hidden = true; $('app').classList.remove('finding'); only = false; find.placeholder = 'Find a room'; find.value = ''; find.blur(); }
   const fits = r => clean([r.name, r.say, ...(r.also || [])].join(' ')).includes(clean(find.value));
   function showList() {
     listEl.innerHTML = '';
-    const p = places.filter(fits), rows = [];
-    const row = (text, act) => { const b = add(listEl, 'button', text); b.onclick = act; rows.push(act); };
+    const p = only ? [] : places.filter(fits), rows = [];
+    const row = (text, act, side) => { const b = add(listEl, 'button', text); if (side) add(b, 'span', side); b.onclick = act; rows.push(act); };
+    find.placeholder = only ? 'Find your campus' : 'Find a room';
+    const mine = campuses.filter(c => clean(c.name + ' ' + (only ? c.room : '')).includes(clean(find.value)));
+    const listCampuses = () => { if (mine.length) { add(listEl, 'h2', meetName); mine.forEach(c => row(c.name, () => select(c.found, c.name), c.room + (c.when ? ', ' + c.when : ''))); } };
+    if (only) listCampuses();
     if (p.length) { add(listEl, 'h2', 'Places'); p.forEach(x => row(x.name, () => go(x))); }
-    venue.floors.forEach(f => {
+    if (!only) venue.floors.forEach(f => {
       const r = all.filter(x => x.floor === f && fits(x) && !p.some(k => k.name === x.name));
       if (r.length) { add(listEl, 'h2', f.name); r.forEach(x => row(x.say || x.name, () => select([x]))); }
     });
-    if (!rows.length) add(listEl, 'p', 'No room by that name.');
+    if (!only && clean(find.value)) listCampuses();
+    if (!rows.length) add(listEl, 'p', only ? 'No campus by that name.' : 'No room or campus by that name.');
     listEl.hidden = false; $('cancel').hidden = false; $('app').classList.add('finding'); listEl.scrollTop = 0;
     return rows;
   }
