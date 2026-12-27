@@ -46,7 +46,7 @@ VENUES.Dallas = (() => {
         ]
       },
       {
-        name: "Exhibition Level (basement)", short: "Exhibit", image: "img/dallas-exhibition.webp", w: 1938, h: 1365, crop: [75, 425, 1800, 1200],
+        name: "Exhibition Level (basement)", short: "Expo", image: "img/dallas-exhibition.webp", w: 1938, h: 1365, crop: [75, 425, 1800, 1200],
         labels: [{ place: "Seminars", at: [1004, 442, 1434, 587] }],
         marks: [["escalators", 920, 815], ["escalators", 1290, 850], ["elevators", 705, 800], ["restrooms", 905, 705], ["restrooms", 1290, 800]],
         rooms: [
