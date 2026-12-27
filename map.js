@@ -185,6 +185,7 @@
     const s = Math.max(min * .9, Math.min(v.s, min * 12));
     const edge = (p, len, a, b) => Math.min(len * .6 - a * s, Math.max(len * .4 - b * s, p));
     view = { s, x: edge(v.x, w, c[0], c[2]), y: edge(v.y, h, c[1], c[3]) };
+    svg.style.setProperty('--k', 1 / s);
     plane.style.transform = `translate(${view.x}px,${view.y}px) scale(${s})`;
     $('dot').hidden = !spot || spot.floor !== floor;
     if (!$('dot').hidden) { const b = box(spot); $('dot').style.transform = `translate(${view.x + (b[0] + b[2]) / 2 * s}px,${view.y + (b[1] + b[3]) / 2 * s}px)`; }
