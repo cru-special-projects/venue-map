@@ -292,14 +292,16 @@
   const begin = () => select(start, asked && (start.length === 1 ? title(start) : asked), false);
   begin();
   const redo = () => { settle(); here().length ? zoomTo(here(), false) : fit(false); };
-  let wide = innerWidth, seen = 0;
+  let wide = innerWidth, tall = innerHeight, seen = 0;
   // Glide can make its frame taller than the phone. Use only the part that shows, so the card is never below the screen.
-  new IntersectionObserver(([e]) => {
-    if (innerWidth !== wide) { wide = innerWidth; seen = 0; }
-    const h = Math.min(innerHeight, Math.max(seen, Math.round(e.intersectionRect.height), 420));
-    if (h !== seen) { seen = h; $('app').style.height = h + 'px'; redo(); }
-  }, { threshold: Array.from({ length: 41 }, (_, i) => i / 40) }).observe(document.documentElement);
-  addEventListener('resize', () => { if (innerWidth !== wide || seen > innerHeight) { wide = innerWidth; seen = innerHeight; $('app').style.height = '100%'; } if (listEl.hidden) redo(); });
+  const watch = new IntersectionObserver(all => {
+    const h = Math.min(innerHeight, Math.max(seen, Math.round(all[all.length - 1].intersectionRect.height), 420));
+    if (h !== seen) { seen = h; $('app').style.height = h + 'px'; if (listEl.hidden) redo(); }
+  }, { threshold: Array.from({ length: 41 }, (_, i) => i / 40) });
+  const measure = () => { seen = 0; watch.unobserve(document.documentElement); watch.observe(document.documentElement); };
+  measure();
+  // Glide sizes its frame a moment after the page loads, so measure again whenever the frame changes.
+  addEventListener('resize', () => { if (innerWidth !== wide || innerHeight !== tall) { wide = innerWidth; tall = innerHeight; measure(); } });
   // Keep the page and floor images on the phone, so the map still opens on bad hotel wifi.
   if ('serviceWorker' in navigator && location.protocol.startsWith('http')) navigator.serviceWorker.register('sw.js').catch(() => {});
   window.mapTest = { match, sessions, happening, go, places, state: () => ({ view, on: on.map(r => r.name), floor: floor.name, app: $('app').offsetHeight, inner: innerHeight }) };
