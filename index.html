@@ -37,9 +37,9 @@
   #tag { position:absolute; left:0; top:0; max-width:230px; padding:5px 10px; border-radius:8px; background:var(--ink); color:#fff; font-size:14px; font-weight:600; line-height:1.25; text-align:center; pointer-events:none; }
   #tag::after { content:""; position:absolute; left:calc(50% - 6px); bottom:-6px; border:6px solid transparent; border-top-color:var(--ink); border-bottom:0; }
 
-  #quick { position:absolute; left:0; right:0; top:0; display:flex; gap:8px; padding:10px; overflow-x:auto; scrollbar-width:none; pointer-events:none; }
+  #quick { position:absolute; left:0; right:0; top:0; display:flex; gap:8px; padding:10px; overflow-x:auto; overscroll-behavior-x:contain; touch-action:pan-x; -webkit-overflow-scrolling:touch; scrollbar-width:none; }
   #quick::-webkit-scrollbar { display:none; }
-  #quick button { pointer-events:auto; flex:none; height:40px; padding:0 14px; border:1px solid var(--line); border-radius:20px; background:var(--card); font-size:15px; font-weight:500; }
+  #quick button { flex:none; touch-action:pan-x; height:40px; padding:0 14px; border:1px solid var(--line); border-radius:20px; background:var(--card); font-size:15px; font-weight:500; }
   #quick button[aria-pressed=true] { background:var(--accent); border-color:var(--accent); color:var(--ink); font-weight:600; }
 
   .stack { position:absolute; right:10px; display:flex; flex-direction:column; border:1px solid var(--line); border-radius:10px; overflow:hidden; background:var(--card); }
