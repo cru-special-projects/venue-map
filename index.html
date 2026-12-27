@@ -31,11 +31,10 @@
   #plane img, #plane svg { position:absolute; inset:0; width:100%; height:100%; display:block; }
   #plane img { pointer-events:none; }
   .room { fill:transparent; }
-  .dim { fill:#fff; fill-opacity:.58; fill-rule:evenodd; pointer-events:none; }
+  .dim { fill:#fff; fill-opacity:.55; fill-rule:evenodd; pointer-events:none; }
   .halo, .edge { fill:none; pointer-events:none; vector-effect:non-scaling-stroke; stroke-linejoin:round; }
-  /* The chosen room is painted solid over the branded map, so its lines and shading don't show through. */
-  .halo { stroke:#fff; stroke-width:11; } .edge { stroke:var(--ink); stroke-width:3.5; fill:#4fd6e8; }
-  .num { fill:var(--ink); font-weight:700; text-anchor:middle; dominant-baseline:central; pointer-events:none; }
+  /* The chosen room keeps the map's own colors and label. Only its outline is added, and everything around it fades. */
+  .halo { stroke:var(--accent); stroke-width:14; } .edge { stroke:var(--ink); stroke-width:3.5; }
   #tag { position:absolute; left:0; top:0; max-width:230px; padding:5px 10px; border-radius:8px; background:var(--ink); color:#fff; font-size:14px; font-weight:600; line-height:1.25; text-align:center; pointer-events:none; }
   #dot { position:absolute; left:-10px; top:-10px; width:20px; height:20px; border-radius:50%; background:#1a6fe0; border:3px solid #fff; box-shadow:0 0 0 7px #1a6fe040, 0 1px 5px #0006; pointer-events:none; }
   #tag::after { content:""; position:absolute; left:calc(50% - 6px); bottom:-6px; border:6px solid transparent; border-top-color:var(--ink); border-bottom:0; }
