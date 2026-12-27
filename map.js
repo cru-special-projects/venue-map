@@ -37,7 +37,9 @@
   const box = r => { const p = points(r.at); return [Math.min(...p.map(a => a[0])), Math.min(...p.map(a => a[1])), Math.max(...p.map(a => a[0])), Math.max(...p.map(a => a[1]))]; };
   const inside = (r, big) => { const a = box(r), b = box(big); return a[0] >= b[0] - 5 && a[1] >= b[1] - 5 && a[2] <= b[2] + 5 && a[3] <= b[3] + 5; };
   const same = (a, b) => a.name === b.name && a.floor === b.floor;
-  let raw = ''; try { raw = decodeURIComponent((location.hash.match(/s=(.*)/s) || [])[1] || ''); } catch (e) { /* cut-off link: show the map without sessions */ }
+  // Glide may send the text as typed, so a title like "100% Real" has a % that isn't a code. Keep those as they are.
+  const loose = t => t.replace(/(%[0-9a-f]{2})+/gi, m => { try { return decodeURIComponent(m); } catch (e) { return m; } });
+  const raw = loose((location.hash.match(/s=(.*)/s) || [])[1] || '');
   const sessions = raw.split('~~').filter(Boolean).map(x => {
     const [title, room, start, end] = x.split('||'), at = new Date(start), to = new Date(end);
     return { title, at, to: isNaN(to) ? new Date(+at + 36e5) : to, rooms: match(room || '') };
