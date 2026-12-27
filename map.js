@@ -3,6 +3,7 @@
 // #s= holds the sessions to list when a room is tapped: title||room||start||end||rowID, rows split by ~~.
 // #o=...&s= adds the app's link to a session without its row ID, so tapping a listed session opens it in the app.
 // #c=Campus Times~~campus||room||date and time~~...& adds a button with that name that lists each campus's room. It goes before s=.
+// #u=the person's own campus, before c=. The campus button then goes straight to that campus's next room.
 // here = a room or place, for a sign that says "You are here".
 // Everything after # stays on the phone; it is never sent to the web host.
 // theme = dark (the app's look, and the default) or light.
@@ -22,7 +23,7 @@
   // Glide may send the text as typed, so a title like "100% Real" has a % that isn't a code. Keep those as they are.
   const loose = t => t.replace(/(%[0-9a-f]{2})+/gi, m => { try { return decodeURIComponent(m); } catch (e) { return m; } });
   // The room can come before the # or, better, after it (#room=...&s=...), where & and # in a name do no harm.
-  const wanted = (q.get('room') || loose((location.hash.match(/^#room=(.*?)(?=&c=|&o=|&s=|$)/s) || [])[1] || '')).trim();
+  const wanted = (q.get('room') || loose((location.hash.match(/^#room=(.*?)(?=&u=|&c=|&o=|&s=|$)/s) || [])[1] || '')).trim();
 
   // ---------- finding rooms by name ----------
   const clean = s => (s || '').toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
@@ -86,6 +87,11 @@
   });
   campuses.forEach(c => { c.at.sort((a, b) => a - b); c.when = c.at.map(d => d.toLocaleDateString('en-US', { weekday: 'short' }) + ' ' + clock(d)).join(' and '); });
   campuses.sort((a, b) => a.name.localeCompare(b.name) || (a.at[0] || 0) - (b.at[0] || 0));
+  // The person's own rows, by the app's own rule: the row's name sits inside their campus name, or is one of a comma list.
+  const mycampus = clean(loose((location.hash.match(/[#&]u=(.*?)(?=&c=|&o=|&s=|$)/s) || [])[1] || ''));
+  const mine = !mycampus ? [] : (exact => exact.length ? exact : campuses.filter(c => c.name.split(',').some(n => clean(n) && ` ${mycampus} `.includes(` ${clean(n)} `))))(campuses.filter(c => clean(c.name) === mycampus));
+  // The room for the next meeting, or the last one when all are over. Meetings run about an hour.
+  const nextMine = () => { const t = Date.now() - 36e5, up = c => c.at.find(d => +d > t); return mine.filter(up).sort((a, b) => up(a) - up(b))[0] || mine[mine.length - 1]; };
   // An event in the whole ballroom also shows when someone taps one section of it.
   const happening = rooms => sessions.filter(s => s.rooms.some(x => rooms.some(r => same(r, x) || (x.whole && r.floor === x.floor && inside(r, x)))));
 
@@ -125,7 +131,9 @@
     const can = list.length > 0, on_ = [...new Set(on.map(r => r.floor.name))];
     let line = on.length ? (on_.length > 1 ? 'On ' + on_.length + ' floors' : on_[0] + (on.length < 4 ? near(on[0]) : '')) : spot && !label ? 'You are here: ' + (spot.say || spot.name) + '. Where to?' : label ? 'Not marked on this map' : 'Tap a room to see what\'s there';
     const c = campuses.find(c => c.name === label && c.found.length === on.length && c.found.every(r => on.some(k => same(k, r))));
-    if (c) line = c.room + (!on.length ? '. Not marked on this map' : /floor/i.test(c.room) ? '' : ', ' + on_[0]) + (c.when ? '. ' + c.when : '');
+    const other = c && mine.includes(c) && mine.find(k => k !== c && k.name === c.name && k.at[0] > c.at[0]);
+    $('all').hidden = !c; $('all').textContent = 'All ' + meetName;
+    if (c) line = c.room + (!on.length ? '. Not marked on this map' : /floor/i.test(c.room) ? '' : ', ' + on_[0]) + (c.when ? '. ' + c.when : '') + (other ? `. Then ${other.room}, ${other.when}` : '');
     else if (sessions.length && on.length && !can && !on.every(r => r.plain)) line += '. Nothing scheduled';
     if (can && !c) line += next ? (next.at <= now ? `. Now: ${next.title}` : `. Next: ${next.title}, ${next.at.toLocaleDateString('en-US', { weekday: 'short' })} ${clock(next.at)}`) : '. Nothing else in this room';
     if (spot && on.length && on_.length === 1 && on[0].floor !== spot.floor) line = 'Go to the ' + line;
@@ -304,7 +312,12 @@
   });
   if (venue.floors.length < 2) $('floors').hidden = true;
   (venue.places || []).forEach(v => {
-    if (v.campus) { if (campuses.length) { const b = add($('quick'), 'button', meetName); b.p = {}; b.onclick = () => { only = true; find.focus(); showList(); }; } return; }
+    if (v.campus) {
+      if (!campuses.length) return;
+      const b = add($('quick'), 'button', meetName); b.p = {};
+      b.onclick = () => { const c = nextMine(); if (c) select(c.found, c.name); else pickCampus(); };
+      return;
+    }
     const p = places.find(k => k.name === v.name); if (!v.quick || !p) return;
     const b = add($('quick'), 'button', p.name); b.p = p; b.onclick = () => b.getAttribute('aria-pressed') === 'true' ? select([]) : go(p);
   });
@@ -327,6 +340,8 @@
   // ---------- search ----------
   const find = $('find'), listEl = $('list');
   let only = false; // true while picking a campus
+  const pickCampus = () => { only = true; find.focus(); showList(); };
+  $('all').onclick = pickCampus;
   function closeList() { listEl.hidden = true; $('cancel').hidden = true; $('app').classList.remove('finding'); only = false; find.placeholder = 'Find a room'; find.value = ''; find.blur(); }
   const fits = r => clean([r.name, r.say, ...(r.also || [])].join(' ')).includes(clean(find.value));
   function showList() {
@@ -334,10 +349,11 @@
     const p = only ? [] : places.filter(fits), rows = [];
     const row = (text, act, side) => { const b = add(listEl, 'button', text); if (side) add(b, 'span', side); b.onclick = act; rows.push(act); };
     find.placeholder = only ? 'Find your campus' : 'Find a room';
-    const mine = campuses.filter(c => clean(c.name + ' ' + (only ? c.room : '')).includes(clean(find.value)));
+    const hits = campuses.filter(c => clean(c.name + ' ' + (only ? c.room : '')).includes(clean(find.value)));
     const first = c => clean(c.name).startsWith(clean(find.value)) ? 0 : 1; // "eastern" finds Eastern before Northeastern
-    mine.sort((a, b) => first(a) - first(b));
-    const listCampuses = () => { if (mine.length) { add(listEl, 'h2', meetName); mine.forEach(c => row(c.name, () => select(c.found, c.name), c.room + (c.when ? ', ' + c.when : ''))); } };
+    hits.sort((a, b) => first(a) - first(b));
+    const put = (head, cs) => { if (cs.length) { add(listEl, 'h2', head); cs.forEach(c => row(c.name, () => select(c.found, c.name), c.room + (c.when ? ', ' + c.when : ''))); } };
+    const listCampuses = () => { if (only && !clean(find.value)) put('Your campus', mine); put(meetName, hits); };
     if (only) listCampuses();
     if (p.length) { add(listEl, 'h2', 'Places'); p.forEach(x => row(x.name, () => go(x))); }
     if (!only) venue.floors.forEach(f => {
