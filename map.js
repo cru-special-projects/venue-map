@@ -335,6 +335,8 @@
     const row = (text, act, side) => { const b = add(listEl, 'button', text); if (side) add(b, 'span', side); b.onclick = act; rows.push(act); };
     find.placeholder = only ? 'Find your campus' : 'Find a room';
     const mine = campuses.filter(c => clean(c.name + ' ' + (only ? c.room : '')).includes(clean(find.value)));
+    const first = c => clean(c.name).startsWith(clean(find.value)) ? 0 : 1; // "eastern" finds Eastern before Northeastern
+    mine.sort((a, b) => first(a) - first(b));
     const listCampuses = () => { if (mine.length) { add(listEl, 'h2', meetName); mine.forEach(c => row(c.name, () => select(c.found, c.name), c.room + (c.when ? ', ' + c.when : ''))); } };
     if (only) listCampuses();
     if (p.length) { add(listEl, 'h2', 'Places'); p.forEach(x => row(x.name, () => go(x))); }
