@@ -123,6 +123,10 @@
   </main>
 </div>
 <script src="venues.js"></script>
+<script>
+  // Indianapolis is in venues.js. Every other location has its own file, venues/<v>.js, so work on one can't break another.
+  { const v = new URLSearchParams(location.search).get('v') || ''; if (/^[A-Za-z]{2,20}$/.test(v) && !({}).hasOwnProperty.call(VENUES, v)) document.write('<script src="venues/' + v + '.js"><\/script>'); }
+</script>
 <script src="map.js"></script>
 </body>
 </html>

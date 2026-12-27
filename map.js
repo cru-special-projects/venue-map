@@ -13,7 +13,7 @@
 (() => {
   const $ = id => document.getElementById(id);
   const q = new URLSearchParams(location.search);
-  const venue = VENUES[q.get('v')];
+  const venue = ({}).hasOwnProperty.call(VENUES, q.get('v') || '') && VENUES[q.get('v')];
   if (!venue) { // Never show another city's hotel.
     document.body.innerHTML = '<p class="none">There is no interactive map for this location yet. Please use the map images in the app.</p>';
     return;
@@ -410,6 +410,6 @@
   // Glide sizes its frame a moment after the page loads, so measure again whenever the frame changes.
   addEventListener('resize', () => { if (innerWidth !== wide || innerHeight !== tall) { wide = innerWidth; tall = innerHeight; measure(); } });
   // Keep the page and floor images on the phone, so the map still opens on bad hotel wifi.
-  if ('serviceWorker' in navigator && location.protocol.startsWith('http')) navigator.serviceWorker.register('sw.js').catch(() => {});
+  if ('serviceWorker' in navigator && location.protocol.startsWith('http')) navigator.serviceWorker.register('sw.js').then(() => navigator.serviceWorker.ready).then(r => r.active.postMessage({ save: [`venues/${q.get('v')}.js`].filter(() => q.get('v') !== 'Indianapolis').concat(venue.floors.map(f => f.image)) })).catch(() => {});
   window.mapTest = { match, sessions, happening, go, places, state: () => ({ view, on: on.map(r => r.name), floor: floor.name, app: $('app').offsetHeight, inner: innerHeight }) };
 })();
